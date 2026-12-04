@@ -22,6 +22,7 @@ interface Props {
   lang?: Locale;
   articleDate?: string;
   type?: "website" | "article";
+  noindex?: boolean;
   alternatePath?: string | null;
   frontmatter?: {
     title?: string;
@@ -35,6 +36,7 @@ const {
   image,
   lang = "ja",
   type = "website",
+  noindex = false,
   articleDate,
   alternatePath: alternatePathProp,
   frontmatter
@@ -123,7 +125,7 @@ const navLinks = [
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <title>{pageTitle}</title>
     <meta name="description" content={pageDescription} />
-    <meta name="robots" content="index, follow" />
+    <meta name="robots" content={noindex ? "noindex, nofollow" : "index, follow"} />
     <link rel="canonical" href={canonicalURL} />
     <link rel="alternate" type="application/rss+xml" title={lang === "en" ? "Twil3akine RSS (English)" : "Twil3akine RSS (日本語)"} href={rssURL} />
     <link rel="alternate" hreflang={lang} href={canonicalURL} />

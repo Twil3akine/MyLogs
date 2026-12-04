@@ -44,6 +44,7 @@ const { Content, headings } = await render(post);
   image={ogImagePath("blog", "ja", getLocalizedSlugPath(post))}
   lang="ja"
   type="article"
+  noindex={post.data.hidden}
   articleDate={post.data.date.toISOString()}
   alternatePath={hasTranslation ? undefined : null}
 >
