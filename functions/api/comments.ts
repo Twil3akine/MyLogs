@@ -9,7 +9,7 @@ const MAX_AUTHOR_LENGTH = 40;
 const MAX_BODY_LENGTH = 1000;
 const RATE_LIMIT_MS = 30 * 1000;
 const FLAG_CONFIDENCE_THRESHOLD = 0.65;
-const MODERATION_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
+const MODERATION_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
 const VALID_CATEGORIES = new Set([
   "none",
@@ -144,14 +144,16 @@ function serializeComment(row: CommentRow) {
 function buildModerationFromObject(parsed: {
   flagged?: unknown;
   category?: unknown;
+  risk_score?: unknown;
   confidence?: unknown;
   reason?: unknown;
 }): ModerationResult {
-  const rawConfidence =
-    typeof parsed.confidence === "number" && Number.isFinite(parsed.confidence)
-      ? Math.max(0, Math.min(1, parsed.confidence))
-      : typeof parsed.confidence === "string" && Number.isFinite(Number(parsed.confidence))
-        ? Math.max(0, Math.min(1, Number(parsed.confidence)))
+  const scoreSource = parsed.risk_score ?? parsed.confidence;
+  const rawRisk =
+    typeof scoreSource === "number" && Number.isFinite(scoreSource)
+      ? Math.max(0, Math.min(1, scoreSource))
+      : typeof scoreSource === "string" && Number.isFinite(Number(scoreSource))
+        ? Math.max(0, Math.min(1, Number(scoreSource)))
         : 0;
 
   const rawCategory =
@@ -160,8 +162,9 @@ function buildModerationFromObject(parsed: {
       : "other";
 
   const isFlagged =
-    (parsed.flagged === true || parsed.flagged === "true") &&
-    rawConfidence >= FLAG_CONFIDENCE_THRESHOLD;
+    rawRisk >= FLAG_CONFIDENCE_THRESHOLD ||
+    ((parsed.flagged === true || parsed.flagged === "true") &&
+      rawRisk >= FLAG_CONFIDENCE_THRESHOLD);
   const category = isFlagged ? (rawCategory === "none" ? "other" : rawCategory) : "none";
   const reason =
     typeof parsed.reason === "string" ? parsed.reason.trim().slice(0, 120) : "";
@@ -170,7 +173,7 @@ function buildModerationFromObject(parsed: {
     checked: true,
     flagged: isFlagged,
     category,
-    confidence: Math.round(rawConfidence * 100) / 100,
+    confidence: Math.round(rawRisk * 100) / 100,
     reason,
   };
 }
@@ -244,10 +247,11 @@ async function moderateComment(
         {
           role: "system",
           content: [
-            "You are a content moderation classifier for a personal Japanese/English tech & hobby blog.",
-            "Allow casual banter, jokes, internet slang, and mild friendly teasing.",
-            "Flag only genuinely harmful content: severe harassment/insults, hate speech, explicit sexual content, violence/threats, spam/scam links, or doxxing/personal info.",
-            'Respond ONLY with a single raw JSON object (no markdown): {"flagged": boolean, "category": "none"|"harassment"|"hate"|"sexual"|"violence"|"spam"|"privacy"|"other", "confidence": number (0.0 to 1.0), "reason": "short Japanese explanation (<= 40 chars)"}.',
+            "あなたは日本語・英語の個人ブログのコメントモデレーション判定器です。",
+            "軽い冗談、ネットスラング、建設的な批判や感想（例: ちょっと浅い、暇つぶしになった）は問題なし（risk_score 0.0〜0.4）としてください。",
+            "一方、明確な暴言・罵倒（例: ゴミ記事、死ね、勉強しろ等の人格攻撃）、差別・ヘイト、露骨な性的表現、脅迫、スパム・詐欺URL、個人情報晒しは適切に高い risk_score（0.65〜1.0）を付けて flagged: true にしてください。",
+            "必ず生のJSONオブジェクト1つだけを返してください（Markdown記法禁止）:",
+            '{"flagged": boolean, "category": "none"|"harassment"|"hate"|"sexual"|"violence"|"spam"|"privacy"|"other", "risk_score": 0.0〜1.0の数値(0.0=完全安全, 1.0=確実に不適切), "reason": "自然な日本語で30文字以内の簡潔な理由"}',
           ].join("\n"),
         },
         {
@@ -303,8 +307,8 @@ async function notifyDiscordWebhook(
   const aiSummary = !moderation.checked
     ? `未実施（${moderation.reason}）`
     : moderation.flagged
-      ? `⚠️ 要確認：${categoryLabel}（信頼度 ${confidencePercent}）`
-      : `✅ 問題なし（信頼度 ${confidencePercent}）`;
+      ? `⚠️ 要確認：${categoryLabel}（不適切度 ${confidencePercent}）`
+      : `✅ 問題なし（不適切度 ${confidencePercent}）`;
 
   const fields = [
     { name: "記事", value: comment.path, inline: true },
