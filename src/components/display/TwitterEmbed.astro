@@ -1,0 +1,70 @@
+---
+export interface Props {
+  tweetUrl: string;
+  width?: string;
+}
+
+const { tweetUrl, width } = Astro.props;
+const wrapStyle = width ? `max-width: min(100%, ${width});` : undefined;
+---
+
+<div class="display-twitter" data-display-twitter style={wrapStyle}>
+  <blockquote class="twitter-tweet" data-dnt="true">
+    <a href={tweetUrl}>{tweetUrl}</a>
+  </blockquote>
+</div>
+
+<script>
+  interface TwitterWidgets {
+    widgets?: {
+      load: (element?: HTMLElement) => void;
+    };
+  }
+
+  const TWITTER_SCRIPT_ID = "mylogs-twitter-widgets-js";
+
+  function loadTwitterEmbeds() {
+    const containers = document.querySelectorAll<HTMLElement>("[data-display-twitter]");
+    if (containers.length === 0) return;
+
+    const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    for (const container of containers) {
+      const quote = container.querySelector<HTMLElement>("blockquote.twitter-tweet");
+      if (quote && !quote.dataset.theme) {
+        quote.dataset.theme = theme;
+      }
+    }
+
+    const twttr = (window as unknown as { twttr?: TwitterWidgets }).twttr;
+    if (twttr?.widgets) {
+      for (const container of containers) {
+        twttr.widgets.load(container);
+      }
+      return;
+    }
+
+    if (!document.getElementById(TWITTER_SCRIPT_ID)) {
+      const script = document.createElement("script");
+      script.id = TWITTER_SCRIPT_ID;
+      script.async = true;
+      script.src = "https://platform.twitter.com/widgets.js";
+      document.head.appendChild(script);
+    }
+  }
+
+  loadTwitterEmbeds();
+  document.addEventListener("astro:page-load", loadTwitterEmbeds);
+</script>
+
+<style>
+  .display-twitter {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .display-twitter :global(.twitter-tweet) {
+    margin-inline: auto !important;
+  }
+</style>
