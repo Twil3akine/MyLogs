@@ -81,8 +81,8 @@ const hasTableOfContents = visibleHeadings.length > 0;
     <slot />
     <div data-pagefind-ignore>
       {pageViewPath && <ClapButton path={pageViewPath} lang={lang} client:visible />}
-      {pageViewPath && <Comments path={pageViewPath} lang={lang} client:visible />}
       <PostNavigation relatedPosts={relatedPosts} lang={lang} />
+      {pageViewPath && <Comments path={pageViewPath} lang={lang} client:visible />}
       {
         backHref && backLabel && (
           <footer class="markdown-back-navigation">
