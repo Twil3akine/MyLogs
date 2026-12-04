@@ -47,7 +47,7 @@
               : "Please wait a moment before posting again.",
           postError: "Failed to post comment. Please try again.",
           flaggedNotice: (category: string, pct: number) =>
-            `Hidden by AI check (${category}${pct > 0 ? ` · ${pct}%` : ""})`,
+            `Hidden by AI check (${category}${pct > 0 ? ` · Risk ${pct}%` : ""})`,
           showComment: "Show",
           hideComment: "Hide",
           categories: {
@@ -81,7 +81,7 @@
               : "連続投稿を防ぐため、少し時間を空けてから再度お試しください。",
           postError: "コメントの投稿に失敗しました。時間をおいてお試しください。",
           flaggedNotice: (category: string, pct: number) =>
-            `不適切な内容の可能性があるため非表示にしています（${category}${pct > 0 ? ` / 信頼度 ${pct}%` : ""}）`,
+            `不適切な内容の可能性があるため非表示にしています（${category}${pct > 0 ? ` / 不適切度 ${pct}%` : ""}）`,
           showComment: "表示する",
           hideComment: "隠す",
           categories: {
