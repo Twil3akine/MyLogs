@@ -141,28 +141,27 @@ function serializeComment(row: CommentRow) {
   };
 }
 
-function parseModerationJson(rawText: string): ModerationResult | null {
-  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) return null;
-
-  const parsed = JSON.parse(jsonMatch[0]) as {
-    flagged?: unknown;
-    category?: unknown;
-    confidence?: unknown;
-    reason?: unknown;
-  };
-
+function buildModerationFromObject(parsed: {
+  flagged?: unknown;
+  category?: unknown;
+  confidence?: unknown;
+  reason?: unknown;
+}): ModerationResult {
   const rawConfidence =
     typeof parsed.confidence === "number" && Number.isFinite(parsed.confidence)
       ? Math.max(0, Math.min(1, parsed.confidence))
-      : 0;
+      : typeof parsed.confidence === "string" && Number.isFinite(Number(parsed.confidence))
+        ? Math.max(0, Math.min(1, Number(parsed.confidence)))
+        : 0;
 
   const rawCategory =
     typeof parsed.category === "string" && VALID_CATEGORIES.has(parsed.category)
       ? parsed.category
       : "other";
 
-  const isFlagged = Boolean(parsed.flagged) && rawConfidence >= FLAG_CONFIDENCE_THRESHOLD;
+  const isFlagged =
+    (parsed.flagged === true || parsed.flagged === "true") &&
+    rawConfidence >= FLAG_CONFIDENCE_THRESHOLD;
   const category = isFlagged ? (rawCategory === "none" ? "other" : rawCategory) : "none";
   const reason =
     typeof parsed.reason === "string" ? parsed.reason.trim().slice(0, 120) : "";
@@ -174,6 +173,52 @@ function parseModerationJson(rawText: string): ModerationResult | null {
     confidence: Math.round(rawConfidence * 100) / 100,
     reason,
   };
+}
+
+function parseModerationResponse(result: unknown): ModerationResult | null {
+  if (result === null || result === undefined) return null;
+
+  if (typeof result === "object") {
+    const obj = result as Record<string, unknown>;
+
+    if (obj.response && typeof obj.response === "object") {
+      return buildModerationFromObject(obj.response as Record<string, unknown>);
+    }
+
+    const textCandidate =
+      typeof obj.response === "string"
+        ? obj.response
+        : Array.isArray(obj.choices) &&
+            typeof (obj.choices[0] as { message?: { content?: unknown } } | undefined)?.message
+              ?.content === "string"
+          ? ((obj.choices[0] as { message: { content: string } }).message.content)
+          : null;
+
+    if (textCandidate) {
+      const jsonMatch = textCandidate.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        return buildModerationFromObject(
+          JSON.parse(jsonMatch[0]) as Record<string, unknown>,
+        );
+      }
+    }
+
+    if ("flagged" in obj) {
+      return buildModerationFromObject(obj);
+    }
+
+    return null;
+  }
+
+  if (typeof result === "string") {
+    const jsonMatch = result.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return null;
+    return buildModerationFromObject(
+      JSON.parse(jsonMatch[0]) as Record<string, unknown>,
+    );
+  }
+
+  return null;
 }
 
 async function moderateComment(
@@ -202,7 +247,7 @@ async function moderateComment(
             "You are a content moderation classifier for a personal Japanese/English tech & hobby blog.",
             "Allow casual banter, jokes, internet slang, and mild friendly teasing.",
             "Flag only genuinely harmful content: severe harassment/insults, hate speech, explicit sexual content, violence/threats, spam/scam links, or doxxing/personal info.",
-            'Respond ONLY with valid JSON: {"flagged": boolean, "category": "none"|"harassment"|"hate"|"sexual"|"violence"|"spam"|"privacy"|"other", "confidence": number (0.0 to 1.0), "reason": "short Japanese explanation (<= 40 chars)"}.',
+            'Respond ONLY with a single raw JSON object (no markdown): {"flagged": boolean, "category": "none"|"harassment"|"hate"|"sexual"|"violence"|"spam"|"privacy"|"other", "confidence": number (0.0 to 1.0), "reason": "short Japanese explanation (<= 40 chars)"}.',
           ].join("\n"),
         },
         {
@@ -212,32 +257,33 @@ async function moderateComment(
       ],
     });
 
-    const responseText =
-      typeof result === "object" &&
-      result !== null &&
-      "response" in result &&
-      typeof (result as { response?: unknown }).response === "string"
-        ? (result as { response: string }).response
-        : "";
-
-    const parsed = parseModerationJson(responseText);
+    const parsed = parseModerationResponse(result);
     if (parsed) return parsed;
+
+    const preview = JSON.stringify(result)?.slice(0, 80) ?? "empty";
+    return {
+      checked: false,
+      flagged: false,
+      category: "none",
+      confidence: 0,
+      reason: `応答解析失敗 (${preview})`,
+    };
   } catch (error) {
+    const errMsg = error instanceof Error ? error.message : String(error);
     console.error(
       JSON.stringify({
         message: "Workers AI moderation failed (failing open)",
-        error: error instanceof Error ? error.message : String(error),
+        error: errMsg,
       }),
     );
+    return {
+      checked: false,
+      flagged: false,
+      category: "none",
+      confidence: 0,
+      reason: `AI実行エラー (${errMsg.slice(0, 80)})`,
+    };
   }
-
-  return {
-    checked: false,
-    flagged: false,
-    category: "none",
-    confidence: 0,
-    reason: "AI判定エラーのためスキップ",
-  };
 }
 
 async function notifyDiscordWebhook(
