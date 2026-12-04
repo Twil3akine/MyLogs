@@ -1,0 +1,58 @@
+---
+title: "faviconを作った"
+description: "可愛い〜〜〜"
+date: 2026-12-04
+draft: false
+---
+
+import Display from "@/components/Display.astro";
+import Grid from "@/components/Grid.astro";
+import draftEmblem from "@/assets/favicon-drafts/draft-emblem.png";
+import draftMonogram from "@/assets/favicon-drafts/draft-monogram.png";
+import draftSodaSplit from "@/assets/favicon-drafts/draft-soda-split.png";
+import draftSodaTulip from "@/assets/favicon-drafts/draft-soda-tulip.png";
+import finalFavicon from "@/assets/favicon-drafts/final-favicon.png";
+
+私。なんか文章書くモチベがある間に、数を稼いでおこうって感じ。
+
+友人にサイトのfaviconを作らないのかと聞かれたので、サイトを色々アプデしたついでに作成しようかな。と思った次第。
+
+Gemini4 Neonに、『自分の要素（青・天使の輪・T）』と我が最推しの『戌亥とこの要素（ワインレッド・犬耳・ファンマークのクリームソーダ）』を混ぜて、って言ったらいきなり4案も作ってくれた。割とちゃんとロゴっぽくなってて、Gemini4 やっぱりお前やれるんか？って感じ。
+
+
+
+<Grid columns={2}>
+  <li>
+    <Display src={draftEmblem} alt="favicon 初期案1（犬耳エンブレム）" caption="案1：犬耳エンブレム" />
+  </li>
+  <li>
+    <Display src={draftMonogram} alt="favicon 初期案2（Tモノグラム）" caption="案2：T モノグラム" />
+  </li>
+  <li>
+    <Display src={draftSodaSplit} alt="favicon 初期案3（クリームソーダ・スプリット）" caption="案3：クリームソーダ（スプリット）" />
+  </li>
+  <li>
+    <Display src={draftSodaTulip} alt="favicon 初期案4（クリームソーダ・チューリップグラス）" caption="案4：クリームソーダ（チューリップグラス）" />
+  </li>
+</Grid>
+
+
+私的には案4が激刺さりだったので、アイスをバニラ色・ストローをローズピンクに変えてグラス枠と区別しやすく調整して、最終的にこういう感じになった。
+
+<Display src={finalFavicon} alt="採用した favicon ロゴ" width="70%" caption="採用した最終ロゴ" />
+
+---
+
+多分、このロゴ作成をChatGPTに頼んだら、もっと難航してた気がするので、Gemini4はやっぱり期待できるかなと。個人的にはOpus5.5とGemini4 Neonが同じ立ち位置って感じ。
+
+やっぱり、***720円(学生価格)*** でこれ使えるのは十分にすごいと思うけどな。
+
+---
+
+まだ、もう少しサイトの仕組みを変えてみようのコーナーでございます。
+
+コメント欄の仕組みを変えたり、他の記事を出し方を変えたりとかね。上手く言ってるか知らんけど、コメント内容をAIにチェックさせるとかも追加したよ。
+
+---
+
+それでは、また。

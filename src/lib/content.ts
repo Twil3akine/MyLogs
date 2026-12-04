@@ -79,11 +79,11 @@ export function hasPostTranslation(posts: PostLike[], post: PostLike) {
 }
 
 export function isPublishedPost(post: PostLike) {
-  return !post.data.draft;
+  return import.meta.env.DEV || !post.data.draft;
 }
 
 export function isListedPost(post: PostLike) {
-  return isPublishedPost(post) && !post.data.hidden;
+  return !post.data.draft && !post.data.hidden;
 }
 
 export function sortPostsByDateDesc<T extends PostLike>(posts: T[]) {
@@ -112,8 +112,6 @@ export function getRelatedPosts(
   const currentTags = new Set(
     currentPost.data.tags.map((tag) => tag.toLowerCase()),
   );
-  if (currentTags.size === 0) return [];
-
   const currentSlug = getLocalizedSlugPath(currentPost);
 
   return posts
@@ -129,7 +127,6 @@ export function getRelatedPosts(
       );
       return { candidate, shared };
     })
-    .filter((entry) => entry.shared > 0)
     .sort((a, b) => {
       if (b.shared !== a.shared) return b.shared - a.shared;
       return b.candidate.data.date.getTime() - a.candidate.data.date.getTime();

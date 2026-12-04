@@ -1,0 +1,34 @@
+---
+title: "Sandbox（動作確認用）"
+description: "コメント・AI診断・Discord通知・拍手・Displayなどの動作確認用隠しページ"
+date: 2026-12-04
+hidden: true
+---
+
+import Display from "@/components/Display.astro";
+import finalFavicon from "@/assets/favicon-drafts/final-favicon.png";
+
+本番環境で新機能（コメント・Workers AI 診断・Discord 通知・拍手ボタン・`Display` など）を気軽に試すための隠しテストページです。  
+`hidden: true` を設定しているため、ブログ一覧・RSS・「他の記事も読む」には表示されません。
+
+## Display テスト
+
+<Display src={finalFavicon} alt="サイトロゴ" width={180} caption="画像テスト（クリックで拡大）" />
+
+<Display src="https://www.youtube.com/watch?v=qX9-vM-Vhmk" alt="【MV】Broken／戌亥とこ" caption="YouTube テスト" />
+
+<Display src="https://www.nicovideo.jp/watch/sm9" alt="sm9" caption="ニコニコ動画 テスト" />
+
+<Display src="https://x.com/jack/status/20" caption="X（Twitter）テスト" />
+
+## コードブロックテスト
+
+```rust
+fn main() {
+    println!("Hello, sandbox!");
+}
+```
+
+---
+
+この下の **拍手ボタン** と **コメント欄（2ch風・AI診断・Discord通知）** で本番テストができます。
