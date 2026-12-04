@@ -1,70 +1,194 @@
 ---
 export interface Props {
   tweetUrl: string;
+  tweetId: string;
   width?: string;
 }
 
-const { tweetUrl, width } = Astro.props;
+const { tweetUrl, tweetId, width } = Astro.props;
 const wrapStyle = width ? `max-width: min(100%, ${width});` : undefined;
 ---
 
-<div class="display-twitter" data-display-twitter style={wrapStyle}>
-  <blockquote class="twitter-tweet" data-dnt="true">
-    <a href={tweetUrl}>{tweetUrl}</a>
-  </blockquote>
+<div
+  class="display-twitter"
+  data-display-twitter
+  data-tweet-id={tweetId}
+  data-tweet-url={tweetUrl}
+  style={wrapStyle}
+>
+  <a
+    href={tweetUrl}
+    class="display-twitter-fallback"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    {tweetUrl}
+  </a>
 </div>
 
 <script>
   interface TwitterWidgets {
+    _e?: Array<() => void>;
+    ready?: (callback: (twttr: TwitterWidgets) => void) => void;
     widgets?: {
-      load: (element?: HTMLElement) => void;
+      createTweet: (
+        tweetId: string,
+        targetEl: HTMLElement,
+        options?: Record<string, unknown>,
+      ) => Promise<HTMLElement | undefined>;
     };
   }
 
   const TWITTER_SCRIPT_ID = "mylogs-twitter-widgets-js";
+  const OBSERVER_KEY = "__mylogsTwitterThemeObserver";
+  let widgetsPromise: Promise<TwitterWidgets | null> | null = null;
 
-  function loadTwitterEmbeds() {
-    const containers = document.querySelectorAll<HTMLElement>("[data-display-twitter]");
-    if (containers.length === 0) return;
+  function getCurrentTheme(): "dark" | "light" {
+    return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  }
 
-    const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-    for (const container of containers) {
-      const quote = container.querySelector<HTMLElement>("blockquote.twitter-tweet");
-      if (quote && !quote.dataset.theme) {
-        quote.dataset.theme = theme;
-      }
+  function ensureTwitterWidgets(): Promise<TwitterWidgets | null> {
+    const win = window as unknown as { twttr?: TwitterWidgets };
+    if (win.twttr?.widgets?.createTweet) {
+      return Promise.resolve(win.twttr);
     }
 
-    const twttr = (window as unknown as { twttr?: TwitterWidgets }).twttr;
-    if (twttr?.widgets) {
-      for (const container of containers) {
-        twttr.widgets.load(container);
-      }
-      return;
-    }
+    if (widgetsPromise) return widgetsPromise;
 
-    if (!document.getElementById(TWITTER_SCRIPT_ID)) {
-      const script = document.createElement("script");
-      script.id = TWITTER_SCRIPT_ID;
-      script.async = true;
-      script.src = "https://platform.twitter.com/widgets.js";
-      document.head.appendChild(script);
+    widgetsPromise = new Promise((resolve) => {
+      if (!win.twttr) {
+        const queue: Array<() => void> = [];
+        win.twttr = {
+          _e: queue,
+          ready(callback) {
+            queue.push(() => callback(win.twttr!));
+          },
+        };
+      }
+
+      if (typeof win.twttr.ready === "function") {
+        win.twttr.ready((twttr) => {
+          resolve(twttr?.widgets?.createTweet ? twttr : null);
+        });
+      }
+
+      if (!document.getElementById(TWITTER_SCRIPT_ID)) {
+        const script = document.createElement("script");
+        script.id = TWITTER_SCRIPT_ID;
+        script.async = true;
+        script.src = "https://platform.twitter.com/widgets.js";
+        script.addEventListener("error", () => resolve(null), { once: true });
+        document.head.appendChild(script);
+      }
+    });
+
+    return widgetsPromise;
+  }
+
+  function activateThemeSlot(container: HTMLElement, activeTheme: "dark" | "light") {
+    const slots = container.querySelectorAll<HTMLElement>("[data-twitter-slot]");
+    for (const slot of slots) {
+      slot.classList.toggle("is-hidden", slot.dataset.twitterSlot !== activeTheme);
     }
   }
 
-  loadTwitterEmbeds();
-  document.addEventListener("astro:page-load", loadTwitterEmbeds);
+  async function renderTwitterEmbeds() {
+    const containers = document.querySelectorAll<HTMLElement>("[data-display-twitter]");
+    if (containers.length === 0) return;
+
+    const theme = getCurrentTheme();
+    const twttr = await ensureTwitterWidgets();
+    if (!twttr?.widgets?.createTweet) return;
+
+    for (const container of containers) {
+      const tweetId = container.dataset.tweetId;
+      if (!tweetId) continue;
+
+      const existingSlot = container.querySelector<HTMLElement>(
+        `[data-twitter-slot="${theme}"]`,
+      );
+      if (existingSlot) {
+        if (existingSlot.dataset.ready === "true") {
+          activateThemeSlot(container, theme);
+        }
+        continue;
+      }
+
+      const slot = document.createElement("div");
+      slot.className = "display-twitter-mount";
+      slot.dataset.twitterSlot = theme;
+      const hasReadySibling = Boolean(
+        container.querySelector('[data-twitter-slot][data-ready="true"]'),
+      );
+      if (hasReadySibling) {
+        slot.classList.add("is-hidden");
+      }
+      container.appendChild(slot);
+
+      const created = await twttr.widgets.createTweet(tweetId, slot, {
+        theme,
+        dnt: true,
+        align: "center",
+      });
+
+      if (created) {
+        slot.dataset.ready = "true";
+        container.querySelector(".display-twitter-fallback")?.remove();
+        if (getCurrentTheme() === theme) {
+          activateThemeSlot(container, theme);
+        }
+      } else {
+        slot.remove();
+      }
+    }
+  }
+
+  if (!(window as unknown as Record<string, boolean>)[OBSERVER_KEY]) {
+    (window as unknown as Record<string, boolean>)[OBSERVER_KEY] = true;
+
+    const observer = new MutationObserver(() => {
+      renderTwitterEmbeds();
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+  }
+
+  renderTwitterEmbeds();
+  document.addEventListener("astro:page-load", () => renderTwitterEmbeds());
 </script>
 
 <style>
   .display-twitter {
+    position: relative;
     display: flex;
     justify-content: center;
     width: 100%;
     margin: 0 auto;
   }
 
+  .display-twitter :global(.display-twitter-mount) {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+
+  .display-twitter :global(.display-twitter-mount.is-hidden) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: hidden;
+    pointer-events: none;
+    z-index: -1;
+  }
+
   .display-twitter :global(.twitter-tweet) {
     margin-inline: auto !important;
+  }
+
+  .display-twitter-fallback {
+    font-size: 0.9rem;
+    word-break: break-all;
   }
 </style>

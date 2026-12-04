@@ -93,7 +93,11 @@ const cssHeight = formatCssSize(height, { percentUnit: "vh" });
 
   {
     media.kind === "twitter" && (
-      <TwitterEmbed tweetUrl={media.tweetUrl} width={cssWidth} />
+      <TwitterEmbed
+        tweetUrl={media.tweetUrl}
+        tweetId={media.tweetId}
+        width={cssWidth}
+      />
     )
   }
 

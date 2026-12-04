@@ -29,7 +29,7 @@ const IMAGE_EXTENSIONS = /\.(avif|gif|jpe?g|png|svg|webp)$/i;
 const VIDEO_EXTENSIONS = /\.(m4v|mov|mp4|ogv|webm)$/i;
 const YOUTUBE_ID_PATTERN = /^[a-zA-Z0-9_-]{11}$/;
 const NICONICO_ID_PATTERN = /^(?:sm|so|nm)\d+$/i;
-const TWEET_ID_PATTERN = /^\d{5,25}$/;
+const TWEET_ID_PATTERN = /^\d{1,25}$/;
 
 function parseStartTime(raw: string | null): number | undefined {
   if (!raw) return undefined;
