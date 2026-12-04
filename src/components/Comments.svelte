@@ -5,7 +5,14 @@
     author: string;
     body: string;
     createdAt: string;
+    flagged?: boolean;
+    flagCategory?: string;
+    flagConfidence?: number;
   }
+
+  type BodyPart =
+    | { type: "text"; value: string }
+    | { type: "anchor"; num: number; raw: string };
 
   interface Props {
     path: string;
@@ -27,15 +34,11 @@
           unavailable: "Comments are available when running with Cloudflare Pages Functions.",
           loadError: "Failed to load comments.",
           reply: "Reply",
-          cancel: "Cancel",
-          replyingTo: (name: string) => `Replying to ${name}`,
           nameLabel: "Name (optional)",
           namePlaceholder: "Anonymous",
           bodyLabel: "Comment",
-          bodyPlaceholder: "Write a comment...",
-          replyPlaceholder: "Write a reply...",
+          bodyPlaceholder: "Write a comment... (You can quote with >>1)",
           submit: "Post comment",
-          submitReply: "Post reply",
           submitting: "Posting...",
           bodyRequired: "Please enter a comment.",
           rateLimited: (sec?: number) =>
@@ -43,24 +46,33 @@
               ? `Please wait ${sec}s before posting again.`
               : "Please wait a moment before posting again.",
           postError: "Failed to post comment. Please try again.",
+          flaggedNotice: (category: string, pct: number) =>
+            `Hidden by AI check (${category}${pct > 0 ? ` · ${pct}%` : ""})`,
+          showComment: "Show",
+          hideComment: "Hide",
+          categories: {
+            harassment: "Harassment",
+            hate: "Hate speech",
+            sexual: "Sexual content",
+            violence: "Violence / Threats",
+            spam: "Spam",
+            privacy: "Personal info",
+            other: "Potentially inappropriate",
+          } as Record<string, string>,
         }
       : {
           heading: "コメント",
-          anonymous: "匿名",
+          anonymous: "名無し",
           loading: "コメントを読み込み中...",
           empty: "まだコメントはありません。",
           unavailable: "コメント機能は Cloudflare Pages 環境（または dev:pages）で動作します。",
           loadError: "コメントの読み込みに失敗しました。",
           reply: "返信",
-          cancel: "キャンセル",
-          replyingTo: (name: string) => `${name} への返信`,
           nameLabel: "名前（任意）",
-          namePlaceholder: "匿名",
+          namePlaceholder: "名無し",
           bodyLabel: "コメント",
-          bodyPlaceholder: "コメントを書く...",
-          replyPlaceholder: "返信を書く...",
-          submit: "コメントを投稿",
-          submitReply: "返信を投稿",
+          bodyPlaceholder: "コメントを書く...（>>1 のように番号指定で返信できます）",
+          submit: "書き込む",
           submitting: "投稿中...",
           bodyRequired: "コメントを入力してください。",
           rateLimited: (sec?: number) =>
@@ -68,6 +80,19 @@
               ? `連続投稿を防ぐため、あと ${sec} 秒お待ちください。`
               : "連続投稿を防ぐため、少し時間を空けてから再度お試しください。",
           postError: "コメントの投稿に失敗しました。時間をおいてお試しください。",
+          flaggedNotice: (category: string, pct: number) =>
+            `不適切な内容の可能性があるため非表示にしています（${category}${pct > 0 ? ` / 信頼度 ${pct}%` : ""}）`,
+          showComment: "表示する",
+          hideComment: "隠す",
+          categories: {
+            harassment: "暴言・ハラスメント",
+            hate: "差別・ヘイト表現",
+            sexual: "性的な内容",
+            violence: "暴力・脅迫",
+            spam: "スパム・宣伝",
+            privacy: "個人情報",
+            other: "その他不適切な内容",
+          } as Record<string, string>,
         },
   );
 
@@ -76,35 +101,25 @@
   let unavailable = $state(false);
   let loadError = $state("");
 
-  // Main form state
   let author = $state("");
   let body = $state("");
   let website = $state("");
   let submitting = $state(false);
   let formError = $state("");
+  let highlightedNum = $state<number | null>(null);
+  let revealedIds = $state<Record<number, boolean>>({});
+  let textareaEl = $state<HTMLTextAreaElement | null>(null);
 
-  // Inline reply state
-  let replyTargetId = $state<number | null>(null);
-  let replyTargetName = $state("");
-  let replyAuthor = $state("");
-  let replyBody = $state("");
-  let replyWebsite = $state("");
-  let replySubmitting = $state(false);
-  let replyError = $state("");
+  function toggleReveal(id: number) {
+    revealedIds = { ...revealedIds, [id]: !revealedIds[id] };
+  }
 
-  const topLevelComments = $derived(comments.filter((c) => c.parentId === null));
+  function categoryLabel(category?: string) {
+    if (!category || category === "none") return copy.categories.other;
+    return copy.categories[category] ?? copy.categories.other;
+  }
 
-  const repliesByParent = $derived.by(() => {
-    const map = new Map<number, CommentItem[]>();
-    for (const item of comments) {
-      if (item.parentId !== null) {
-        const list = map.get(item.parentId) ?? [];
-        list.push(item);
-        map.set(item.parentId, list);
-      }
-    }
-    return map;
-  });
+  let highlightTimer: number | undefined;
 
   function displayName(name: string) {
     return name.trim() || copy.anonymous;
@@ -120,6 +135,52 @@
       hour: "2-digit",
       minute: "2-digit",
     }).format(date);
+  }
+
+  function parseBodyParts(text: string): BodyPart[] {
+    const parts: BodyPart[] = [];
+    const regex = />>(\d{1,5})/g;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+
+    while ((match = regex.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push({ type: "text", value: text.slice(lastIndex, match.index) });
+      }
+      parts.push({
+        type: "anchor",
+        num: Number(match[1]),
+        raw: match[0],
+      });
+      lastIndex = regex.lastIndex;
+    }
+
+    if (lastIndex < text.length) {
+      parts.push({ type: "text", value: text.slice(lastIndex) });
+    }
+
+    return parts;
+  }
+
+  function jumpToComment(event: MouseEvent, num: number) {
+    const target = document.getElementById(`comment-${num}`);
+    if (!target) return;
+    event.preventDefault();
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    highlightedNum = num;
+    window.clearTimeout(highlightTimer);
+    highlightTimer = window.setTimeout(() => {
+      if (highlightedNum === num) highlightedNum = null;
+    }, 1800);
+  }
+
+  function quoteComment(num: number) {
+    const prefix = `>>${num}\n`;
+    if (!body.startsWith(prefix)) {
+      body = body.trim().length > 0 ? `${prefix}${body}` : prefix;
+    }
+    textareaEl?.focus();
+    textareaEl?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   $effect(() => {
@@ -161,51 +222,23 @@
 
     return () => {
       cancelled = true;
+      window.clearTimeout(highlightTimer);
     };
   });
 
-  function openReply(parent: CommentItem) {
-    if (replyTargetId === parent.id) {
-      closeReply();
-      return;
-    }
-    replyTargetId = parent.id;
-    replyTargetName = displayName(parent.author);
-    replyBody = "";
-    replyError = "";
-    if (!replyAuthor && author) {
-      replyAuthor = author;
-    }
-  }
-
-  function closeReply() {
-    replyTargetId = null;
-    replyTargetName = "";
-    replyBody = "";
-    replyError = "";
-  }
-
-  async function submitComment(event: SubmitEvent, parentId: number | null) {
+  async function submitComment(event: SubmitEvent) {
     event.preventDefault();
 
-    const isReply = parentId !== null;
-    const currentAuthor = (isReply ? replyAuthor : author).trim();
-    const currentBody = (isReply ? replyBody : body).trim();
-    const currentWebsite = isReply ? replyWebsite : website;
+    const currentAuthor = author.trim();
+    const currentBody = body.trim();
 
     if (!currentBody) {
-      if (isReply) replyError = copy.bodyRequired;
-      else formError = copy.bodyRequired;
+      formError = copy.bodyRequired;
       return;
     }
 
-    if (isReply) {
-      replySubmitting = true;
-      replyError = "";
-    } else {
-      submitting = true;
-      formError = "";
-    }
+    submitting = true;
+    formError = "";
 
     try {
       const res = await fetch("/api/comments", {
@@ -215,24 +248,20 @@
           path,
           author: currentAuthor,
           body: currentBody,
-          parentId,
-          website: currentWebsite,
+          parentId: null,
+          website,
         }),
       });
 
       if (res.status === 429) {
         const data = (await res.json().catch(() => ({}))) as { retryAfter?: number };
-        const msg = copy.rateLimited(data.retryAfter);
-        if (isReply) replyError = msg;
-        else formError = msg;
+        formError = copy.rateLimited(data.retryAfter);
         return;
       }
 
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        const msg = data.error || copy.postError;
-        if (isReply) replyError = msg;
-        else formError = msg;
+        formError = data.error || copy.postError;
         return;
       }
 
@@ -241,19 +270,12 @@
         comments = [...comments, data.comment];
       }
 
-      if (isReply) {
-        if (currentAuthor && !author) author = currentAuthor;
-        closeReply();
-      } else {
-        body = "";
-        website = "";
-      }
+      body = "";
+      website = "";
     } catch {
-      if (isReply) replyError = copy.postError;
-      else formError = copy.postError;
+      formError = copy.postError;
     } finally {
-      if (isReply) replySubmitting = false;
-      else submitting = false;
+      submitting = false;
     }
   }
 </script>
@@ -273,120 +295,73 @@
   {:else}
     {#if loadError}
       <p class="comments-error" role="alert">{loadError}</p>
-    {:else if topLevelComments.length === 0}
+    {:else if comments.length === 0}
       <p class="comments-status">{copy.empty}</p>
     {:else}
       <ol class="comment-list">
-        {#each topLevelComments as comment (comment.id)}
-          {@const replies = repliesByParent.get(comment.id) ?? []}
-          <li class="comment-thread">
-            <article class="comment-item">
-              <div class="comment-meta">
-                <span class="comment-author">{displayName(comment.author)}</span>
-                <time class="comment-date" datetime={comment.createdAt}>
-                  {formatDate(comment.createdAt)}
-                </time>
-              </div>
-              <p class="comment-body">{comment.body}</p>
-              <div class="comment-actions">
+        {#each comments as comment, index (comment.id)}
+          {@const num = index + 1}
+          {@const parts = parseBodyParts(comment.body)}
+          {@const isFlagged = Boolean(comment.flagged)}
+          {@const isRevealed = Boolean(revealedIds[comment.id])}
+          {@const confidencePct = Math.round((comment.flagConfidence ?? 0) * 100)}
+          <li
+            id={`comment-${num}`}
+            class="comment-item"
+            class:highlighted={highlightedNum === num}
+            class:flagged={isFlagged}
+          >
+            <div class="comment-meta">
+              <span class="comment-num">{num}:</span>
+              <span class="comment-author">{displayName(comment.author)}</span>
+              <time class="comment-date" datetime={comment.createdAt}>
+                {formatDate(comment.createdAt)}
+              </time>
+              <button
+                type="button"
+                class="comment-reply-btn"
+                onclick={() => quoteComment(num)}
+              >
+                {copy.reply}
+              </button>
+            </div>
+            {#if isFlagged}
+              <div class="comment-flagged-bar">
+                <span class="comment-flagged-text">
+                  ⚠️ {copy.flaggedNotice(categoryLabel(comment.flagCategory), confidencePct)}
+                </span>
                 <button
                   type="button"
-                  class="comment-reply-btn"
-                  onclick={() => openReply(comment)}
+                  class="comment-reveal-btn"
+                  onclick={() => toggleReveal(comment.id)}
                 >
-                  {replyTargetId === comment.id ? copy.cancel : copy.reply}
+                  {isRevealed ? copy.hideComment : copy.showComment}
                 </button>
               </div>
-            </article>
-
-            {#if replies.length > 0}
-              <ol class="reply-list">
-                {#each replies as reply (reply.id)}
-                  <li class="reply-item">
-                    <div class="comment-meta">
-                      <span class="comment-author">{displayName(reply.author)}</span>
-                      <time class="comment-date" datetime={reply.createdAt}>
-                        {formatDate(reply.createdAt)}
-                      </time>
-                    </div>
-                    <p class="comment-body">{reply.body}</p>
-                  </li>
-                {/each}
-              </ol>
             {/if}
-
-            {#if replyTargetId === comment.id}
-              <form
-                class="comment-form comment-reply-form"
-                onsubmit={(e) => submitComment(e, comment.id)}
-              >
-                <div class="reply-form-header">
-                  <span>{copy.replyingTo(replyTargetName)}</span>
-                  <button
-                    type="button"
-                    class="reply-cancel-btn"
-                    onclick={closeReply}
-                  >
-                    {copy.cancel}
-                  </button>
-                </div>
-
-                <div class="comment-honeypot" aria-hidden="true">
-                  <label>
-                    Website
-                    <input
-                      type="text"
-                      name="website"
-                      tabindex="-1"
-                      autocomplete="off"
-                      bind:value={replyWebsite}
-                    />
-                  </label>
-                </div>
-
-                <input
-                  type="text"
-                  class="comment-input"
-                  maxlength={MAX_AUTHOR_LENGTH}
-                  placeholder={copy.namePlaceholder}
-                  aria-label={copy.nameLabel}
-                  bind:value={replyAuthor}
-                />
-
-                <textarea
-                  class="comment-textarea"
-                  rows="3"
-                  maxlength={MAX_BODY_LENGTH}
-                  required
-                  placeholder={copy.replyPlaceholder}
-                  aria-label={copy.bodyLabel}
-                  bind:value={replyBody}
-                ></textarea>
-
-                {#if replyError}
-                  <p class="comments-error" role="alert">{replyError}</p>
-                {/if}
-
-                <div class="comment-form-footer">
-                  <span class="comment-char-count">
-                    {replyBody.length} / {MAX_BODY_LENGTH}
-                  </span>
-                  <button
-                    type="submit"
-                    class="comment-submit"
-                    disabled={replySubmitting}
-                  >
-                    {replySubmitting ? copy.submitting : copy.submitReply}
-                  </button>
-                </div>
-              </form>
+            {#if !isFlagged || isRevealed}
+              <p class="comment-body">
+                {#each parts as part}
+                  {#if part.type === "anchor"}
+                    <a
+                      href={`#comment-${part.num}`}
+                      class="comment-anchor"
+                      onclick={(e) => jumpToComment(e, part.num)}
+                    >
+                      {part.raw}
+                    </a>
+                  {:else}
+                    {part.value}
+                  {/if}
+                {/each}
+              </p>
             {/if}
           </li>
         {/each}
       </ol>
     {/if}
 
-    <form class="comment-form" onsubmit={(e) => submitComment(e, null)}>
+    <form class="comment-form" onsubmit={submitComment}>
       <div class="comment-honeypot" aria-hidden="true">
         <label>
           Website
@@ -414,6 +389,7 @@
       <label class="comment-field">
         <span class="comment-label">{copy.bodyLabel}</span>
         <textarea
+          bind:this={textareaEl}
           class="comment-textarea"
           rows="4"
           maxlength={MAX_BODY_LENGTH}
@@ -441,7 +417,7 @@
 
 <style>
   .comments-section {
-    margin-top: 3.5rem;
+    margin-top: 3rem;
     padding-top: 2rem;
     border-top: 1px solid var(--theme-border);
   }
@@ -477,40 +453,110 @@
 
   .comment-list {
     list-style: none;
-    margin: 0 0 2rem;
+    margin: 0 0 1.75rem;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: 0.9rem;
   }
 
-  .comment-thread {
-    padding-bottom: 1.25rem;
-    border-bottom: 1px solid var(--theme-border);
+  .comment-item {
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--theme-border);
+    border-radius: 8px;
+    background: var(--theme-bg);
+    transition: background-color 0.35s ease, border-color 0.35s ease;
   }
 
-  .comment-thread:last-child {
-    padding-bottom: 0;
-    border-bottom: none;
+  .comment-item.highlighted {
+    border-color: var(--theme-accent);
+    background: var(--theme-accent-bg);
+  }
+
+  .comment-item.flagged {
+    border-color: color-mix(in srgb, var(--theme-warning), transparent 55%);
+  }
+
+  .comment-flagged-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 6px;
+    background: var(--theme-warning-bg);
+    font-size: 0.8rem;
+  }
+
+  .comment-flagged-bar + .comment-body {
+    margin-top: 0.6rem;
+  }
+
+  .comment-flagged-text {
+    color: var(--theme-text);
+    opacity: 0.85;
+  }
+
+  .comment-reveal-btn {
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--theme-border);
+    border-radius: 5px;
+    background: var(--theme-bg);
+    color: var(--theme-text);
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .comment-reveal-btn:hover {
+    border-color: var(--theme-accent);
+    color: var(--theme-accent);
   }
 
   .comment-meta {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.25rem 0.75rem;
-    margin-bottom: 0.35rem;
+    gap: 0.25rem 0.6rem;
+    margin-bottom: 0.4rem;
+    font-size: 0.85rem;
+  }
+
+  .comment-num {
+    font-family: var(--theme-font-mono);
+    font-weight: 700;
+    color: var(--theme-accent);
   }
 
   .comment-author {
     font-weight: 700;
-    font-size: 0.95rem;
   }
 
   .comment-date {
     font-family: var(--theme-font-mono);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     opacity: 0.6;
+  }
+
+  .comment-reply-btn {
+    margin-left: auto;
+    padding: 0.1rem 0.45rem;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--theme-text);
+    opacity: 0.6;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .comment-reply-btn:hover {
+    opacity: 1;
+    color: var(--theme-accent);
+    background: var(--theme-accent-bg);
   }
 
   .comment-body {
@@ -521,38 +567,15 @@
     overflow-wrap: anywhere;
   }
 
-  .comment-actions {
-    margin-top: 0.4rem;
-  }
-
-  .comment-reply-btn,
-  .reply-cancel-btn {
-    padding: 0.15rem 0.45rem;
-    border: none;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--theme-text);
-    opacity: 0.65;
-    font-size: 0.8rem;
-    cursor: pointer;
-    transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
-  }
-
-  .comment-reply-btn:hover,
-  .reply-cancel-btn:hover {
-    opacity: 1;
+  .comment-anchor {
     color: var(--theme-accent);
-    background: var(--theme-accent-bg);
+    font-family: var(--theme-font-mono);
+    font-weight: 600;
+    text-decoration: none;
   }
 
-  .reply-list {
-    list-style: none;
-    margin: 0.85rem 0 0 0.75rem;
-    padding: 0 0 0 1rem;
-    border-left: 2px solid var(--theme-border);
-    display: flex;
-    flex-direction: column;
-    gap: 0.9rem;
+  .comment-anchor:hover {
+    text-decoration: underline;
   }
 
   .comment-form {
@@ -563,18 +586,6 @@
     border: 1px solid var(--theme-border);
     border-radius: 8px;
     background: color-mix(in srgb, var(--theme-bg), var(--theme-text) 2%);
-  }
-
-  .comment-reply-form {
-    margin: 0.85rem 0 0 0.75rem;
-  }
-
-  .reply-form-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 0.82rem;
-    opacity: 0.8;
   }
 
   .comment-field {
