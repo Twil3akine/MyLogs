@@ -23,6 +23,7 @@ interface Props {
   tagBasePath?: string;
   pageViewPath?: string;
   lang?: "ja" | "en";
+  searchable?: boolean;
   relatedPosts?: PostListItem[];
   backHref?: string;
   backLabel?: string;
@@ -38,6 +39,7 @@ const {
   tagBasePath,
   pageViewPath,
   lang = "ja",
+  searchable = true,
   relatedPosts = [],
   backHref,
   backLabel,
@@ -55,7 +57,7 @@ const hasTableOfContents = visibleHeadings.length > 0;
 >
   <article
     class="markdown-content"
-    data-pagefind-body={variant === "article" ? "" : undefined}
+    data-pagefind-body={variant === "article" && searchable ? "" : undefined}
   >
     <header>
       <h1>{title}</h1>

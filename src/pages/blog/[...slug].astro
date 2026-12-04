@@ -55,6 +55,7 @@ const { Content, headings } = await render(post);
     tagBasePath="/blog/"
     pageViewPath={Astro.url.pathname}
     lang="ja"
+    searchable={!post.data.hidden}
     relatedPosts={relatedPosts}
     backHref="/blog/"
     backLabel="ブログ一覧へ"
