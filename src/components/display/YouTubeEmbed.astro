@@ -1,0 +1,190 @@
+---
+export interface Props {
+  videoId: string;
+  title: string;
+  start?: number;
+  width?: string;
+  height?: string;
+  aspectRatio?: string;
+  isShort?: boolean;
+}
+
+const {
+  videoId,
+  title,
+  start,
+  width,
+  height,
+  aspectRatio,
+  isShort = false,
+} = Astro.props;
+
+const resolvedAspectRatio = aspectRatio ?? (isShort ? "9 / 16" : "16 / 9");
+const params = new URLSearchParams({ rel: "0", autoplay: "1" });
+if (start) {
+  params.set("start", String(start));
+}
+
+const facadeIframeSrc = `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
+const maxResThumbSrc = `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+const fallbackThumbSrc = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+
+const containerStyleParts = [`--display-aspect-ratio: ${resolvedAspectRatio}`];
+if (width) {
+  containerStyleParts.push(`max-width: min(100%, ${width})`);
+}
+if (height) {
+  containerStyleParts.push(`height: ${height}`);
+  if (width) {
+    containerStyleParts.push("aspect-ratio: auto");
+  } else {
+    containerStyleParts.push("width: auto", "max-width: 100%");
+  }
+}
+const containerStyle = containerStyleParts.join("; ");
+---
+
+<div
+  class:list={["display-youtube", { "display-youtube-short": isShort }]}
+  style={containerStyle}
+>
+  <button
+    type="button"
+    class="display-youtube-facade"
+    data-display-yt-facade
+    data-embed-src={facadeIframeSrc}
+    data-embed-title={title}
+    aria-label={`${title} を再生`}
+  >
+    <img
+      src={maxResThumbSrc}
+      alt={title}
+      loading="lazy"
+      decoding="async"
+      class="display-youtube-thumb"
+      onerror={`this.onerror=null;this.src='${fallbackThumbSrc}';`}
+    />
+    <span class="display-youtube-scrim" aria-hidden="true" />
+    <span class="display-youtube-play" aria-hidden="true">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="28"
+        height="28"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+      >
+        <polygon points="8 5 19 12 8 19 8 5" />
+      </svg>
+    </span>
+  </button>
+</div>
+
+<script>
+  const YT_LISTENER_KEY = "__mylogsDisplayYouTubeInitialized";
+
+  if (!(window as unknown as Record<string, boolean>)[YT_LISTENER_KEY]) {
+    (window as unknown as Record<string, boolean>)[YT_LISTENER_KEY] = true;
+
+    document.addEventListener("click", (event) => {
+      const target = event.target as HTMLElement | null;
+      const facade = target?.closest<HTMLButtonElement>("[data-display-yt-facade]");
+      if (!facade) return;
+
+      const embedSrc = facade.dataset.embedSrc;
+      const embedTitle = facade.dataset.embedTitle ?? "YouTube video";
+      if (!embedSrc) return;
+
+      const iframe = document.createElement("iframe");
+      iframe.src = embedSrc;
+      iframe.title = embedTitle;
+      iframe.referrerPolicy = "strict-origin-when-cross-origin";
+      iframe.allow =
+        "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+      iframe.allowFullscreen = true;
+      iframe.style.width = "100%";
+      iframe.style.height = "100%";
+      iframe.style.border = "0";
+      iframe.style.display = "block";
+
+      facade.replaceWith(iframe);
+    });
+  }
+</script>
+
+<style>
+  .display-youtube {
+    position: relative;
+    width: 100%;
+    aspect-ratio: var(--display-aspect-ratio, 16 / 9);
+    margin: 0 auto;
+    border: 1px solid var(--theme-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #000000;
+  }
+
+  .display-youtube-short {
+    max-width: 360px;
+  }
+
+  .display-youtube-facade {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: #000000;
+    cursor: pointer;
+  }
+
+  .display-youtube-thumb {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+    transition: transform 0.25s ease;
+  }
+
+  .display-youtube-facade:hover .display-youtube-thumb {
+    transform: scale(1.02);
+  }
+
+  .display-youtube-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.22);
+    transition: background-color 0.2s ease;
+  }
+
+  .display-youtube-facade:hover .display-youtube-scrim {
+    background: rgba(0, 0, 0, 0.1);
+  }
+
+  .display-youtube-play {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 4.25rem;
+    height: 3rem;
+    border-radius: 12px;
+    background: rgba(20, 20, 20, 0.85);
+    color: #ffffff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    transition: background-color 0.2s ease, transform 0.2s ease;
+  }
+
+  .display-youtube-facade:hover .display-youtube-play {
+    background: #ff0000;
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+</style>

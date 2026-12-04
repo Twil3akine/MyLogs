@@ -1,0 +1,170 @@
+<script>
+  const LANGUAGE_LABELS: Record<string, string> = {
+    bash: "Bash",
+    c: "C",
+    cpp: "C++",
+    "c++": "C++",
+    css: "CSS",
+    diff: "Diff",
+    html: "HTML",
+    java: "Java",
+    javascript: "JavaScript",
+    js: "JavaScript",
+    json: "JSON",
+    jsonc: "JSONC",
+    jsx: "JSX",
+    latex: "LaTeX",
+    md: "Markdown",
+    mdx: "MDX",
+    plaintext: "Text",
+    py: "Python",
+    python: "Python",
+    rs: "Rust",
+    rust: "Rust",
+    sh: "Shell",
+    shell: "Shell",
+    sql: "SQL",
+    svelte: "Svelte",
+    tex: "TeX",
+    text: "Text",
+    toml: "TOML",
+    ts: "TypeScript",
+    tsx: "TSX",
+    typescript: "TypeScript",
+    xml: "XML",
+    yaml: "YAML",
+    yml: "YAML",
+    zsh: "Zsh",
+    astro: "Astro",
+  };
+
+  const COPY_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
+  const CHECK_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
+  function formatLanguage(raw?: string) {
+    if (!raw) return "";
+    const lower = raw.trim().toLowerCase();
+    if (!lower) return "";
+    return LANGUAGE_LABELS[lower] ?? raw.toUpperCase();
+  }
+
+  function enhanceCodeBlocks() {
+    const blocks = document.querySelectorAll<HTMLPreElement>(
+      ".markdown-content pre:not([data-code-enhanced])",
+    );
+
+    for (const pre of blocks) {
+      const code = pre.querySelector("code");
+      if (!code || !pre.parentNode) continue;
+
+      pre.dataset.codeEnhanced = "true";
+
+      const preBg = window.getComputedStyle(pre).backgroundColor;
+      const wrapper = document.createElement("div");
+      wrapper.className = "code-block-wrapper";
+      if (preBg && preBg !== "rgba(0, 0, 0, 0)" && preBg !== "transparent") {
+        wrapper.style.setProperty("--code-block-bg", preBg);
+      }
+
+      const header = document.createElement("div");
+      header.className = "code-block-header";
+
+      const langLabel = document.createElement("span");
+      langLabel.className = "code-block-lang";
+      langLabel.textContent = formatLanguage(pre.dataset.language) || "Code";
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "code-block-copy";
+      copyBtn.setAttribute("aria-label", "Copy code");
+      copyBtn.innerHTML = `${COPY_ICON}<span>Copy</span>`;
+
+      let resetTimer: number | undefined;
+      copyBtn.addEventListener("click", async () => {
+        const text = code.innerText ?? code.textContent ?? "";
+        try {
+          await navigator.clipboard.writeText(text);
+          copyBtn.dataset.copied = "true";
+          copyBtn.innerHTML = `${CHECK_ICON}<span>Copied!</span>`;
+          window.clearTimeout(resetTimer);
+          resetTimer = window.setTimeout(() => {
+            delete copyBtn.dataset.copied;
+            copyBtn.innerHTML = `${COPY_ICON}<span>Copy</span>`;
+          }, 2000);
+        } catch {
+          // Ignore clipboard permission failure
+        }
+      });
+
+      header.append(langLabel, copyBtn);
+      pre.parentNode.insertBefore(wrapper, pre);
+      wrapper.append(header, pre);
+    }
+  }
+
+  enhanceCodeBlocks();
+  document.addEventListener("astro:page-load", enhanceCodeBlocks);
+</script>
+
+<style is:global>
+  .code-block-wrapper {
+    margin: 1.5rem 0;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    background: var(--code-block-bg, #24292e);
+    overflow: hidden;
+  }
+
+  .code-block-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.35rem 0.85rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.04);
+    font-family: var(--theme-font-mono);
+    font-size: 0.75rem;
+  }
+
+  .code-block-lang {
+    color: rgba(255, 255, 255, 0.58);
+    font-weight: 600;
+    letter-spacing: 0.03em;
+  }
+
+  .code-block-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.65);
+    font-family: var(--theme-font-sans);
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      border-color 0.15s ease,
+      background-color 0.15s ease;
+  }
+
+  .code-block-copy:hover {
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .code-block-copy[data-copied="true"] {
+    color: #34d399;
+    border-color: rgba(52, 211, 153, 0.35);
+    background: rgba(16, 185, 129, 0.14);
+  }
+
+  .code-block-wrapper > pre {
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+</style>

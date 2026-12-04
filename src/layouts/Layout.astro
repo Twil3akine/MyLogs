@@ -5,6 +5,7 @@ import "katex/dist/katex.min.css";
 import { ClientRouter } from "astro:transitions";
 import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
+import SearchModal from "@/components/SearchModal.svelte";
 import ThemeToggle from "@/components/ThemeToggle.svelte";
 import {
   fallbackDescriptions,
@@ -217,9 +218,10 @@ const navLinks = [
     <Header siteTitle={siteTitle} navLinks={navLinks}>
       <div
         slot="actions"
-        style="display: flex; align-items: center; gap: 1.25rem;"
+        style="display: flex; align-items: center; gap: 1rem;"
       >
         <ThemeToggle client:load />
+        <SearchModal lang={lang} client:load />
         {
           showLanguageLink && (
             <a

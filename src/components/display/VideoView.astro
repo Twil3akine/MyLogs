@@ -1,0 +1,66 @@
+---
+export interface Props {
+  src: string;
+  poster?: string;
+  width?: string;
+  height?: string;
+  aspectRatio?: string;
+  autoplay?: boolean;
+  loop?: boolean;
+  muted?: boolean;
+}
+
+const {
+  src,
+  poster,
+  width,
+  height,
+  aspectRatio,
+  autoplay = false,
+  loop = false,
+  muted = false,
+} = Astro.props;
+
+const wrapStyleParts: string[] = [];
+if (aspectRatio) {
+  wrapStyleParts.push(`--display-video-aspect: ${aspectRatio}`);
+}
+if (width) {
+  wrapStyleParts.push(`max-width: min(100%, ${width})`);
+}
+const wrapStyle = wrapStyleParts.length > 0 ? wrapStyleParts.join("; ") : undefined;
+const videoStyle = height ? `max-height: ${height}` : undefined;
+---
+
+<div class="display-video-wrap" style={wrapStyle}>
+  <video
+    src={src}
+    poster={poster}
+    controls
+    playsinline
+    preload="metadata"
+    autoplay={autoplay}
+    loop={loop}
+    muted={muted}
+    class="display-video"
+    style={videoStyle}
+  />
+</div>
+
+<style>
+  .display-video-wrap {
+    width: 100%;
+    margin: 0 auto;
+    border: 1px solid var(--theme-border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #000000;
+  }
+
+  .display-video {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: var(--display-video-aspect, auto);
+  }
+</style>

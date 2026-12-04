@@ -1,0 +1,132 @@
+---
+import type { ImageMetadata } from "astro";
+import NiconicoEmbed from "@/components/display/NiconicoEmbed.astro";
+import PictureView from "@/components/display/PictureView.astro";
+import TwitterEmbed from "@/components/display/TwitterEmbed.astro";
+import VideoView from "@/components/display/VideoView.astro";
+import YouTubeEmbed from "@/components/display/YouTubeEmbed.astro";
+import {
+  formatCssSize,
+  resolveMedia,
+  type ExplicitMediaType,
+} from "@/components/display/resolveMedia";
+
+export interface Props {
+  /** ローカル画像(import) / 外部画像URL / 動画URL / YouTube URL */
+  src: string | ImageMetadata;
+  /** 画像のalt、YouTubeではiframeのtitleに使用 */
+  alt?: string;
+  /** 下部に表示するキャプション */
+  caption?: string;
+  /** 自動判定を上書きしたい場合の明示指定 */
+  type?: ExplicitMediaType;
+  /** 画像: クリックで拡大表示するか（デフォルト: true / zoom={false} で無効化） */
+  zoom?: boolean;
+  /** 表示幅（数値はpx、文字列は "60%" / "24rem" などCSS単位に対応） */
+  width?: number | string;
+  /** 表示高さ（数値はpx、文字列は "360px" / "24rem" などCSS単位に対応） */
+  height?: number | string;
+  /** 動画 / YouTube のアスペクト比（例: "16 / 9"） */
+  aspectRatio?: string;
+  /** 動画のポスター画像URL */
+  poster?: string;
+}
+
+const {
+  src,
+  alt = "",
+  caption,
+  type = "auto",
+  zoom = true,
+  width,
+  height,
+  aspectRatio,
+  poster,
+} = Astro.props;
+
+const media = resolveMedia(src, type);
+const mediaTitle = alt || caption || "YouTube video";
+const cssWidth = formatCssSize(width);
+const cssHeight = formatCssSize(height, { percentUnit: "vh" });
+---
+
+<figure class="display-figure">
+  {
+    media.kind === "image" && (
+      <PictureView
+        src={media.src}
+        alt={alt}
+        caption={caption}
+        zoom={zoom}
+        width={cssWidth}
+        height={cssHeight}
+      />
+    )
+  }
+
+  {
+    media.kind === "youtube" && (
+      <YouTubeEmbed
+        videoId={media.videoId}
+        title={mediaTitle}
+        start={media.start}
+        width={cssWidth}
+        height={cssHeight}
+        aspectRatio={aspectRatio}
+        isShort={media.isShort}
+      />
+    )
+  }
+
+  {
+    media.kind === "niconico" && (
+      <NiconicoEmbed
+        videoId={media.videoId}
+        title={alt || caption || "Niconico video"}
+        start={media.start}
+        width={cssWidth}
+        height={cssHeight}
+        aspectRatio={aspectRatio}
+      />
+    )
+  }
+
+  {
+    media.kind === "twitter" && (
+      <TwitterEmbed
+        tweetUrl={media.tweetUrl}
+        tweetId={media.tweetId}
+        width={cssWidth}
+      />
+    )
+  }
+
+  {
+    media.kind === "video" && (
+      <VideoView
+        src={media.src}
+        poster={poster}
+        width={cssWidth}
+        height={cssHeight}
+        aspectRatio={aspectRatio}
+      />
+    )
+  }
+
+  {caption && <figcaption class="display-caption">{caption}</figcaption>}
+</figure>
+
+<style>
+  .display-figure {
+    margin: 1.5rem auto;
+    max-width: 100%;
+  }
+
+  .display-caption {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--theme-text);
+    opacity: 0.75;
+    text-align: center;
+  }
+</style>

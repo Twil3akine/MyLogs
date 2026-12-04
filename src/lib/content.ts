@@ -12,6 +12,8 @@ export interface PostListItem {
   href: string;
 }
 
+export type PostBasePath = "/article" | "/blog" | "/en/article" | "/en/blog";
+
 export type PostLocale = "ja" | "en";
 
 interface PostLike {
@@ -90,7 +92,7 @@ export function sortPostsByDateDesc<T extends PostLike>(posts: T[]) {
 
 export function toPostListItem(
   post: PostLike,
-  basePath: "/article" | "/blog" | "/en/article" | "/en/blog",
+  basePath: PostBasePath,
 ): PostListItem {
   return {
     title: post.data.title,
@@ -99,4 +101,39 @@ export function toPostListItem(
     tags: post.data.tags,
     href: `${basePath}/${getLocalizedSlugPath(post)}/`,
   };
+}
+
+export function getRelatedPosts(
+  posts: PostLike[],
+  currentPost: PostLike,
+  basePath: PostBasePath,
+  limit = 3,
+): PostListItem[] {
+  const currentTags = new Set(
+    currentPost.data.tags.map((tag) => tag.toLowerCase()),
+  );
+  if (currentTags.size === 0) return [];
+
+  const currentSlug = getLocalizedSlugPath(currentPost);
+
+  return posts
+    .filter(
+      (candidate) =>
+        isListedPost(candidate) &&
+        getLocalizedSlugPath(candidate) !== currentSlug,
+    )
+    .map((candidate) => {
+      const shared = candidate.data.tags.reduce(
+        (count, tag) => count + (currentTags.has(tag.toLowerCase()) ? 1 : 0),
+        0,
+      );
+      return { candidate, shared };
+    })
+    .filter((entry) => entry.shared > 0)
+    .sort((a, b) => {
+      if (b.shared !== a.shared) return b.shared - a.shared;
+      return b.candidate.data.date.getTime() - a.candidate.data.date.getTime();
+    })
+    .slice(0, limit)
+    .map(({ candidate }) => toPostListItem(candidate, basePath));
 }

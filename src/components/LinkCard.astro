@@ -4,44 +4,17 @@ export interface Props {
   variant?: "default" | "image";
 }
 
-const { href, variant = "default" } = Astro.props;
-
-// デフォルト値（取得できなかった時のフォールバック）
-let title = href;
-let description = '';
-let image = '';
-let domain = new URL(href).hostname;
-
-try {
-  // ビルド時に指定されたURLへアクセスしてHTMLを取得
-  const response = await fetch(href);
-  if (response.ok) {
-    const html = await response.text();
-
-    // 正規表現でOGPタグを軽量に抽出
-    const titleMatch =
-      html.match(
-        /<meta[^>]*property="og:title"[^>]*content="([^"]*)"[^>]*>/i,
-      ) || html.match(/<title>([^<]*)<\/title>/i);
-    if (titleMatch) title = decodeHTMLEntities(titleMatch[1]);
-
-    const descMatch =
-      html.match(
-        /<meta[^>]*property="og:description"[^>]*content="([^"]*)"[^>]*>/i,
-      ) ||
-      html.match(/<meta[^>]*name="description"[^>]*content="([^"]*)"[^>]*>/i);
-    if (descMatch) description = decodeHTMLEntities(descMatch[1]);
-
-    const imgMatch = html.match(
-      /<meta[^>]*property="og:image"[^>]*content="([^"]*)"[^>]*>/i,
-    );
-    if (imgMatch) image = decodeHTMLEntities(imgMatch[1]);
-  }
-} catch {
-  console.error(`LinkCard fetch failed for ${href}`);
+interface LinkCardMeta {
+  title: string;
+  description: string;
+  image: string;
 }
 
-// 簡易的なHTMLエンティティのデコード関数
+const FETCH_TIMEOUT_MS = 5000;
+const metaCacheKey = "__mylogsLinkCardMetaCache";
+const metaCache = ((globalThis as Record<string, unknown>)[metaCacheKey] ??=
+  new Map<string, Promise<LinkCardMeta>>()) as Map<string, Promise<LinkCardMeta>>;
+
 function decodeHTMLEntities(text: string) {
   return text
     .replace(/&#x([0-9A-Fa-f]+);/g, (_, dec) =>
@@ -53,6 +26,53 @@ function decodeHTMLEntities(text: string) {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"');
 }
+
+async function fetchLinkCardMeta(href: string): Promise<LinkCardMeta> {
+  let title = href;
+  let description = '';
+  let image = '';
+
+  try {
+    const response = await fetch(href, {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (response.ok) {
+      const html = await response.text();
+
+      const titleMatch =
+        html.match(
+          /<meta[^>]*property="og:title"[^>]*content="([^"]*)"[^>]*>/i,
+        ) || html.match(/<title>([^<]*)<\/title>/i);
+      if (titleMatch) title = decodeHTMLEntities(titleMatch[1]);
+
+      const descMatch =
+        html.match(
+          /<meta[^>]*property="og:description"[^>]*content="([^"]*)"[^>]*>/i,
+        ) ||
+        html.match(/<meta[^>]*name="description"[^>]*content="([^"]*)"[^>]*>/i);
+      if (descMatch) description = decodeHTMLEntities(descMatch[1]);
+
+      const imgMatch = html.match(
+        /<meta[^>]*property="og:image"[^>]*content="([^"]*)"[^>]*>/i,
+      );
+      if (imgMatch) image = decodeHTMLEntities(imgMatch[1]);
+    }
+  } catch {
+    console.error(`LinkCard fetch failed for ${href}`);
+  }
+
+  return { title, description, image };
+}
+
+const { href, variant = "default" } = Astro.props;
+const domain = new URL(href).hostname;
+
+let metaPromise = metaCache.get(href);
+if (!metaPromise) {
+  metaPromise = fetchLinkCardMeta(href);
+  metaCache.set(href, metaPromise);
+}
+const { title, description, image } = await metaPromise;
 ---
 
 <a

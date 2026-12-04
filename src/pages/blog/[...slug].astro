@@ -5,30 +5,36 @@ import Marker from "@/components/Marker.astro";
 import Tag from "@/components/Tag.astro";
 import {
   getLocalizedSlugPath,
+  getRelatedPosts,
   hasPostTranslation,
   isPostLocale,
   isPublishedPost,
+  type PostListItem,
 } from "@/lib/content";
 import { ogImagePath } from "@/lib/ogp";
 import Layout from "@/layouts/Layout.astro";
 
 export async function getStaticPaths() {
   const posts = (await getCollection("blog")).filter(isPublishedPost);
+  const localizedPosts = posts.filter((post) => isPostLocale(post, "ja"));
 
-  return posts
-    .filter((post) => isPostLocale(post, "ja"))
-    .map((post) => ({
-      params: { slug: getLocalizedSlugPath(post) },
-      props: { post, hasTranslation: hasPostTranslation(posts, post) },
-    }));
+  return localizedPosts.map((post) => ({
+    params: { slug: getLocalizedSlugPath(post) },
+    props: {
+      post,
+      hasTranslation: hasPostTranslation(posts, post),
+      relatedPosts: getRelatedPosts(localizedPosts, post, "/blog"),
+    },
+  }));
 }
 
 interface Props {
   post: CollectionEntry<"blog">;
   hasTranslation: boolean;
+  relatedPosts: PostListItem[];
 }
 
-const { post, hasTranslation } = Astro.props;
+const { post, hasTranslation, relatedPosts } = Astro.props;
 const { Content, headings } = await render(post);
 ---
 
@@ -49,6 +55,7 @@ const { Content, headings } = await render(post);
     tagBasePath="/blog/"
     pageViewPath={Astro.url.pathname}
     lang="ja"
+    relatedPosts={relatedPosts}
     backHref="/blog/"
     backLabel="ブログ一覧へ"
   >
