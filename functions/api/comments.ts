@@ -272,7 +272,7 @@ async function notifyDiscordWebhook(
   ];
 
   try {
-    await fetch(webhookUrl, {
+    const res = await fetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -289,6 +289,17 @@ async function notifyDiscordWebhook(
         ],
       }),
     });
+    if (!res.ok) {
+      const errorText = await res.text().catch(() => "");
+      console.error(
+        JSON.stringify({
+          message: "Discord webhook returned non-OK status",
+          commentId: comment.id,
+          status: res.status,
+          body: errorText.slice(0, 300),
+        }),
+      );
+    }
   } catch (error) {
     console.error(
       JSON.stringify({
