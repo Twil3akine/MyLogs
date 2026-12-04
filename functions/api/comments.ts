@@ -8,12 +8,52 @@ const TRACKED_PATH_PREFIXES = [
 const MAX_AUTHOR_LENGTH = 40;
 const MAX_BODY_LENGTH = 1000;
 const RATE_LIMIT_MS = 30 * 1000;
+const FLAG_CONFIDENCE_THRESHOLD = 0.65;
+const MODERATION_MODEL = "@cf/meta/llama-3.1-8b-instruct";
+
+const VALID_CATEGORIES = new Set([
+  "none",
+  "harassment",
+  "hate",
+  "sexual",
+  "violence",
+  "spam",
+  "privacy",
+  "other",
+]);
+
+const CATEGORY_LABELS_JA: Record<string, string> = {
+  none: "問題なし",
+  harassment: "暴言・ハラスメント",
+  hate: "差別・ヘイト表現",
+  sexual: "性的な内容",
+  violence: "暴力・脅迫",
+  spam: "スパム・宣伝",
+  privacy: "個人情報・プライバシー侵害",
+  other: "その他不適切な内容",
+};
 
 const jsonHeaders = {
   "Cache-Control": "no-store",
   "Content-Type": "application/json; charset=utf-8",
   "X-Content-Type-Options": "nosniff",
 };
+
+interface WorkersAiBinding {
+  run: (
+    model: string,
+    input: {
+      messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
+      max_tokens?: number;
+      temperature?: number;
+    },
+  ) => Promise<{ response?: string } | unknown>;
+}
+
+interface CommentsEnv extends Env {
+  AI?: WorkersAiBinding;
+  COMMENT_WEBHOOK_URL?: string;
+}
 
 interface CommentRow {
   id: number;
@@ -22,6 +62,9 @@ interface CommentRow {
   author: string;
   body: string;
   created_at: string;
+  is_flagged: number;
+  flag_category: string;
+  flag_confidence: number;
 }
 
 interface CommentPayload {
@@ -30,6 +73,14 @@ interface CommentPayload {
   body?: unknown;
   parentId?: unknown;
   website?: unknown;
+}
+
+interface ModerationResult {
+  checked: boolean;
+  flagged: boolean;
+  category: string;
+  confidence: number;
+  reason: string;
 }
 
 function jsonResponse(body: object, status = 200, extraHeaders?: Record<string, string>) {
@@ -84,10 +135,172 @@ function serializeComment(row: CommentRow) {
     author: row.author,
     body: row.body,
     createdAt: row.created_at,
+    flagged: row.is_flagged === 1,
+    flagCategory: row.flag_category || "none",
+    flagConfidence: Number(row.flag_confidence ?? 0),
   };
 }
 
-export const onRequest: PagesFunction<Env> = async (context) => {
+function parseModerationJson(rawText: string): ModerationResult | null {
+  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) return null;
+
+  const parsed = JSON.parse(jsonMatch[0]) as {
+    flagged?: unknown;
+    category?: unknown;
+    confidence?: unknown;
+    reason?: unknown;
+  };
+
+  const rawConfidence =
+    typeof parsed.confidence === "number" && Number.isFinite(parsed.confidence)
+      ? Math.max(0, Math.min(1, parsed.confidence))
+      : 0;
+
+  const rawCategory =
+    typeof parsed.category === "string" && VALID_CATEGORIES.has(parsed.category)
+      ? parsed.category
+      : "other";
+
+  const isFlagged = Boolean(parsed.flagged) && rawConfidence >= FLAG_CONFIDENCE_THRESHOLD;
+  const category = isFlagged ? (rawCategory === "none" ? "other" : rawCategory) : "none";
+  const reason =
+    typeof parsed.reason === "string" ? parsed.reason.trim().slice(0, 120) : "";
+
+  return {
+    checked: true,
+    flagged: isFlagged,
+    category,
+    confidence: Math.round(rawConfidence * 100) / 100,
+    reason,
+  };
+}
+
+async function moderateComment(
+  ai: WorkersAiBinding | undefined,
+  author: string,
+  body: string,
+): Promise<ModerationResult> {
+  if (!ai) {
+    return {
+      checked: false,
+      flagged: false,
+      category: "none",
+      confidence: 0,
+      reason: "AIバインディング未設定のためスキップ",
+    };
+  }
+
+  try {
+    const result = await ai.run(MODERATION_MODEL, {
+      temperature: 0,
+      max_tokens: 180,
+      messages: [
+        {
+          role: "system",
+          content: [
+            "You are a content moderation classifier for a personal Japanese/English tech & hobby blog.",
+            "Allow casual banter, jokes, internet slang, and mild friendly teasing.",
+            "Flag only genuinely harmful content: severe harassment/insults, hate speech, explicit sexual content, violence/threats, spam/scam links, or doxxing/personal info.",
+            'Respond ONLY with valid JSON: {"flagged": boolean, "category": "none"|"harassment"|"hate"|"sexual"|"violence"|"spam"|"privacy"|"other", "confidence": number (0.0 to 1.0), "reason": "short Japanese explanation (<= 40 chars)"}.',
+          ].join("\n"),
+        },
+        {
+          role: "user",
+          content: `Name: ${author || "(anonymous)"}\nComment: ${body}`,
+        },
+      ],
+    });
+
+    const responseText =
+      typeof result === "object" &&
+      result !== null &&
+      "response" in result &&
+      typeof (result as { response?: unknown }).response === "string"
+        ? (result as { response: string }).response
+        : "";
+
+    const parsed = parseModerationJson(responseText);
+    if (parsed) return parsed;
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        message: "Workers AI moderation failed (failing open)",
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
+  }
+
+  return {
+    checked: false,
+    flagged: false,
+    category: "none",
+    confidence: 0,
+    reason: "AI判定エラーのためスキップ",
+  };
+}
+
+async function notifyDiscordWebhook(
+  webhookUrl: string,
+  origin: string,
+  comment: CommentRow,
+  moderation: ModerationResult,
+) {
+  const pageUrl = `${origin}${comment.path}`;
+  const authorName = comment.author.trim() || "名無し";
+  const preview =
+    comment.body.length > 500 ? `${comment.body.slice(0, 500)}…` : comment.body;
+  const categoryLabel =
+    CATEGORY_LABELS_JA[moderation.category] ?? moderation.category;
+  const confidencePercent = `${Math.round(moderation.confidence * 100)}%`;
+
+  const aiSummary = !moderation.checked
+    ? `未実施（${moderation.reason}）`
+    : moderation.flagged
+      ? `⚠️ 要確認：${categoryLabel}（信頼度 ${confidencePercent}）`
+      : `✅ 問題なし（信頼度 ${confidencePercent}）`;
+
+  const fields = [
+    { name: "記事", value: comment.path, inline: true },
+    { name: "名前", value: authorName, inline: true },
+    { name: "ID", value: `#${comment.id}`, inline: true },
+    { name: "AI診断", value: aiSummary, inline: false },
+    ...(moderation.checked && moderation.reason
+      ? [{ name: "判定理由", value: moderation.reason, inline: false }]
+      : []),
+    { name: "本文", value: preview, inline: false },
+  ];
+
+  try {
+    await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        embeds: [
+          {
+            title: moderation.flagged
+              ? "⚠️ 要確認コメント（デフォルト非表示）"
+              : "新しいコメントが投稿されました",
+            url: pageUrl,
+            color: moderation.flagged ? 0xef4444 : 0x7a99cf,
+            fields,
+            timestamp: comment.created_at,
+          },
+        ],
+      }),
+    });
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        message: "Failed to send comment webhook notification",
+        commentId: comment.id,
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
+  }
+}
+
+export const onRequest: PagesFunction<CommentsEnv> = async (context) => {
   const method = context.request.method;
   if (method !== "GET" && method !== "POST") {
     return new Response(
@@ -109,7 +322,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
     try {
       const { results } = await context.env.PAGE_VIEWS_DB.prepare(
-        `SELECT id, path, parent_id, author, body, created_at
+        `SELECT id, path, parent_id, author, body, created_at, is_flagged, flag_category, flag_confidence
          FROM comments
          WHERE path = ?1
          ORDER BY created_at ASC, id ASC`,
@@ -203,7 +416,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       );
     }
 
-    // Resolve parent comment (enforce max 1-level nesting)
+    // Resolve parent comment if provided
     let resolvedParentId: number | null = null;
     if (requestedParentId !== null) {
       const parent = await context.env.PAGE_VIEWS_DB.prepare(
@@ -218,12 +431,23 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       resolvedParentId = parent.parent_id ?? parent.id;
     }
 
+    // Run Cloudflare Workers AI moderation (fails open if unavailable)
+    const moderation = await moderateComment(context.env.AI, rawAuthor, rawBody);
+
     const inserted = await context.env.PAGE_VIEWS_DB.prepare(
-      `INSERT INTO comments (path, parent_id, author, body)
-       VALUES (?1, ?2, ?3, ?4)
-       RETURNING id, path, parent_id, author, body, created_at`,
+      `INSERT INTO comments (path, parent_id, author, body, is_flagged, flag_category, flag_confidence)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+       RETURNING id, path, parent_id, author, body, created_at, is_flagged, flag_category, flag_confidence`,
     )
-      .bind(path, resolvedParentId, rawAuthor, rawBody)
+      .bind(
+        path,
+        resolvedParentId,
+        rawAuthor,
+        rawBody,
+        moderation.flagged ? 1 : 0,
+        moderation.category,
+        moderation.confidence,
+      )
       .first<CommentRow>();
 
     if (!inserted) {
@@ -237,6 +461,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     )
       .bind(ipHash, now)
       .run();
+
+    const webhookUrl = context.env.COMMENT_WEBHOOK_URL?.trim();
+    if (webhookUrl) {
+      context.waitUntil(
+        notifyDiscordWebhook(webhookUrl, requestURL.origin, inserted, moderation),
+      );
+    }
 
     return jsonResponse({ comment: serializeComment(inserted) }, 201);
   } catch (error) {

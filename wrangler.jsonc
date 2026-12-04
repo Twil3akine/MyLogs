@@ -3,6 +3,9 @@
   "name": "twil3akine",
   "pages_build_output_dir": "dist",
   "compatibility_date": "2024-10-23",
+  "ai": {
+    "binding": "AI"
+  },
   "d1_databases": [
     {
       "binding": "PAGE_VIEWS_DB",
@@ -16,6 +19,9 @@
       "compatibility_date": "2025-05-05",
       "vars": {
         "NODE_VERSION": "22"
+      },
+      "ai": {
+        "binding": "AI"
       },
       "d1_databases": [
         {
