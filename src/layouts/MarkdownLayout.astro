@@ -1,9 +1,17 @@
 ---
+import ClapButton from "@/components/ClapButton.svelte";
+import CodeBlockEnhancer from "@/components/CodeBlockEnhancer.astro";
+import Comments from "@/components/Comments.svelte";
 import DateText from "@/components/DateText.astro";
 import PageView from "@/components/PageView.astro";
+import PostNavigation from "@/components/PostNavigation.astro";
 import Tag from "@/components/Tag.astro";
 import TOC from "@/components/TOC.svelte";
-import { getVisibleHeadings, type MarkdownHeading } from "@/lib/content";
+import {
+  getVisibleHeadings,
+  type MarkdownHeading,
+  type PostListItem,
+} from "@/lib/content";
 
 interface Props {
   title: string;
@@ -15,6 +23,7 @@ interface Props {
   tagBasePath?: string;
   pageViewPath?: string;
   lang?: "ja" | "en";
+  relatedPosts?: PostListItem[];
   backHref?: string;
   backLabel?: string;
 }
@@ -29,6 +38,7 @@ const {
   tagBasePath,
   pageViewPath,
   lang = "ja",
+  relatedPosts = [],
   backHref,
   backLabel,
 } = Astro.props;
@@ -43,13 +53,16 @@ const hasTableOfContents = visibleHeadings.length > 0;
     { "markdown-shell-no-toc": !hasTableOfContents },
   ]}
 >
-  <article class="markdown-content">
+  <article
+    class="markdown-content"
+    data-pagefind-body={variant === "article" ? "" : undefined}
+  >
     <header>
       <h1>{title}</h1>
       {lead && <p class="markdown-lead">{lead}</p>}
       {
         (date || pageViewPath) && (
-          <div class="markdown-meta">
+          <div class="markdown-meta" data-pagefind-ignore>
             {date && <DateText date={date} size="large" class="markdown-date" />}
             {pageViewPath && <PageView path={pageViewPath} lang={lang} />}
           </div>
@@ -66,17 +79,24 @@ const hasTableOfContents = visibleHeadings.length > 0;
       }
     </header>
     <slot />
-    {
-      backHref && backLabel && (
-        <footer class="markdown-back-navigation">
-          <a href={backHref} class="markdown-back-link">
-            <span aria-hidden="true">←</span>
-            <span>{backLabel}</span>
-          </a>
-        </footer>
-      )
-    }
+    <div data-pagefind-ignore>
+      {pageViewPath && <ClapButton path={pageViewPath} lang={lang} client:visible />}
+      {pageViewPath && <Comments path={pageViewPath} lang={lang} client:visible />}
+      <PostNavigation relatedPosts={relatedPosts} lang={lang} />
+      {
+        backHref && backLabel && (
+          <footer class="markdown-back-navigation">
+            <a href={backHref} class="markdown-back-link">
+              <span aria-hidden="true">←</span>
+              <span>{backLabel}</span>
+            </a>
+          </footer>
+        )
+      }
+    </div>
   </article>
+
+  <CodeBlockEnhancer />
 
   {
     hasTableOfContents && (

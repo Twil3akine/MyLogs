@@ -1,0 +1,100 @@
+---
+import DateText from "@/components/DateText.astro";
+import type { PostListItem } from "@/lib/content";
+
+interface Props {
+  relatedPosts?: PostListItem[];
+  lang?: "ja" | "en";
+}
+
+const { relatedPosts = [], lang = "ja" } = Astro.props;
+const heading = lang === "en" ? "Related Posts" : "関連記事";
+---
+
+{
+  relatedPosts.length > 0 && (
+    <section class="related-section" aria-labelledby="related-posts-heading">
+      <h2 id="related-posts-heading" class="related-heading">
+        {heading}
+      </h2>
+      <ul class="related-list">
+        {relatedPosts.map((item) => (
+          <li>
+            <a href={item.href} class="related-card">
+              <span class="related-title">{item.title}</span>
+              <span class="related-meta">
+                <DateText date={item.date} />
+                {item.tags.length > 0 && (
+                  <span class="related-tags">
+                    {item.tags.slice(0, 3).map((tag) => `#${tag}`).join(" ")}
+                  </span>
+                )}
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+<style>
+  .related-section {
+    margin-top: 3rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--theme-border);
+  }
+
+  .related-heading {
+    margin: 0 0 0.85rem;
+    font-size: 1.05rem;
+    line-height: 1.3;
+  }
+
+  .related-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .related-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--theme-border);
+    border-radius: 8px;
+    color: var(--theme-text);
+    text-decoration: none;
+    transition:
+      border-color 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  .related-card:hover {
+    border-color: var(--theme-accent);
+    background: var(--theme-accent-bg);
+  }
+
+  .related-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .related-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.85rem;
+    font-size: 0.78rem;
+    opacity: 0.65;
+  }
+
+  .related-tags {
+    font-family: var(--theme-font-mono);
+  }
+</style>
