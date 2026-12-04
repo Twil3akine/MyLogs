@@ -15,7 +15,17 @@ const { siteTitle = "", navLinks = [] } = Astro.props;
 <header class="header">
   <div class="header-inner">
     <div class="header-left">
-      <a href="/" class="site-title">{siteTitle}<span class="accent">.</span></a>
+      <a href="/" class="site-title">
+        <img
+          src="/favicon.png"
+          alt=""
+          width="36"
+          height="36"
+          class="site-logo"
+          aria-hidden="true"
+        />
+        <span>{siteTitle}<span class="accent">.</span></span>
+      </a>
     </div>
 
     <input class="menu-toggle" id="header-menu-toggle" type="checkbox" />
@@ -182,11 +192,21 @@ const { siteTitle = "", navLinks = [] } = Astro.props;
     gap: 1.5rem;
   }
   .site-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
     font-size: var(--font-size-site-title);
     font-weight: 800;
     text-decoration: none;
     color: var(--theme-text);
     letter-spacing: -0.02em;
+  }
+  .site-logo {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 8px;
+    margin: 0;
+    flex-shrink: 0;
   }
   .site-title .accent {
     color: var(--theme-accent);
