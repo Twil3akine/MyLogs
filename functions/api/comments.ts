@@ -9,7 +9,7 @@ const MAX_AUTHOR_LENGTH = 40;
 const MAX_BODY_LENGTH = 1000;
 const RATE_LIMIT_MS = 30 * 1000;
 const FLAG_CONFIDENCE_THRESHOLD = 0.65;
-const MODERATION_MODEL = "@cf/meta/llama-3.1-8b-instruct";
+const MODERATION_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
 
 const VALID_CATEGORIES = new Set([
   "none",
