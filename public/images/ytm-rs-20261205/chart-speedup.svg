@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 380" width="820" height="380">
+  <style>
+    .bg { fill: #0f1117; }
+    .title { font: 700 18px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; fill: #f3f4f6; }
+    .sub { font: 400 12px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; fill: #9ca3af; }
+    .label { font: 500 13px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; fill: #e5e7eb; }
+    .val { font: 700 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #f9fafb; }
+    .detail { font: 400 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #9ca3af; }
+    .grid { stroke: #1f2937; stroke-width: 1; }
+    .axis { font: 400 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #6b7280; }
+  </style>
+  <rect width="820" height="380" rx="14" class="bg"/>
+  <text x="28" y="38" class="title">ytm-rs 最適化ベンチマーク結果（対数スケール・実測倍率）</text>
+  <text x="28" y="58" class="sub">macOS (Apple Silicon) / cargo test --release --locked にて計測（大きいほど高速・省負荷）</text>
+
+  <!-- Grid lines: 1x (x=250), 10x (x=355), 100x (x=460), 1,000x (x=565), 10,000x (x=670), 100,000x (x=775) -->
+  <line x1="250" y1="80" x2="250" y2="332" class="grid"/>
+  <line x1="355" y1="80" x2="355" y2="332" class="grid"/>
+  <line x1="460" y1="80" x2="460" y2="332" class="grid"/>
+  <line x1="565" y1="80" x2="565" y2="332" class="grid"/>
+  <line x1="670" y1="80" x2="670" y2="332" class="grid"/>
+  <line x1="775" y1="80" x2="775" y2="332" class="grid"/>
+
+  <text x="250" y="352" text-anchor="middle" class="axis">1x</text>
+  <text x="355" y="352" text-anchor="middle" class="axis">10x</text>
+  <text x="460" y="352" text-anchor="middle" class="axis">100x</text>
+  <text x="565" y="352" text-anchor="middle" class="axis">1,000x</text>
+  <text x="670" y="352" text-anchor="middle" class="axis">10,000x</text>
+  <text x="775" y="352" text-anchor="middle" class="axis">100,000x</text>
+
+  <!-- Row 1: images::end_pass 23,000x (log10=4.36 -> width=458) -->
+  <text x="28" y="106" class="label">画像キャッシュ end_pass</text>
+  <text x="28" y="122" class="detail">10k件・1kパス: 211.86ms → 9.21µs</text>
+  <rect x="250" y="92" width="458" height="24" rx="5" fill="#38bdf8"/>
+  <text x="716" y="109" class="val">23,000x</text>
+
+  <!-- Row 2: ListFind 50k 22,800x (log10=4.358 -> width=457) -->
+  <text x="28" y="156" class="label">ListFind キャッシュ (5万曲)</text>
+  <text x="28" y="172" class="detail">227.69µs → 10ns / 呼び出し</text>
+  <rect x="250" y="142" width="457" height="24" rx="5" fill="#818cf8"/>
+  <text x="715" y="159" class="val">22,800x</text>
+
+  <!-- Row 3: ListFind 10k 5,400x (log10=3.73 -> width=392) -->
+  <text x="28" y="206" class="label">ListFind キャッシュ (1万曲)</text>
+  <text x="28" y="222" class="detail">86.18µs → 16ns / 呼び出し</text>
+  <rect x="250" y="192" width="392" height="24" rx="5" fill="#a78bfa"/>
+  <text x="650" y="209" class="val">5,400x</text>
+
+  <!-- Row 4: Warp vertices 5.82x (log10=0.765 -> width=80) -->
+  <text x="28" y="256" class="label">背景ワープ頂点シェーダー</text>
+  <text x="28" y="272" class="detail">24,576頂点 → 4,225頂点</text>
+  <rect x="250" y="242" width="80" height="24" rx="5" fill="#34d399"/>
+  <text x="338" y="259" class="val">5.82x 削減</text>
+
+  <!-- Row 5: art::box_blur 4.89x (log10=0.69 -> width=72) -->
+  <text x="28" y="306" class="label">アートブラー box_blur</text>
+  <text x="28" y="322" class="detail">64² r=6 (100回): 13.47ms → 2.75ms</text>
+  <rect x="250" y="292" width="72" height="24" rx="5" fill="#fbbf24"/>
+  <text x="330" y="309" class="val">3.2x〜4.9x</text>
+</svg>

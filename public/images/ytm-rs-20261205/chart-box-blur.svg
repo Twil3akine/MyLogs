@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 300" width="820" height="300">
+  <style>
+    .bg { fill: #0f1117; }
+    .title { font: 700 18px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; fill: #f3f4f6; }
+    .sub { font: 400 12px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; fill: #9ca3af; }
+    .label { font: 500 13px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #e5e7eb; }
+    .val { font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #f9fafb; }
+    .legend { font: 500 12px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; fill: #d1d5db; }
+  </style>
+  <rect width="820" height="300" rx="14" class="bg"/>
+  <text x="28" y="38" class="title">art::box_blur 処理時間比較（100回合計・低いほど高速）</text>
+  <text x="28" y="58" class="sub">macOS (Apple Silicon) / cargo test --release --locked にて計測</text>
+  <rect x="590" y="26" width="12" height="12" rx="2" fill="#4b5563"/>
+  <text x="608" y="36" class="legend">最適化前</text>
+  <rect x="680" y="26" width="12" height="12" rx="2" fill="#fbbf24"/>
+  <text x="698" y="36" class="legend">最適化後</text>
+
+  <!-- Max 125ms = 450px (3.6px/ms) -->
+  <text x="28" y="104" class="label">64x64, r=3</text>
+  <rect x="170" y="86" width="37" height="13" rx="3" fill="#4b5563"/>
+  <text x="214" y="97" class="val">10.19 ms</text>
+  <rect x="170" y="102" width="12" height="13" rx="3" fill="#fbbf24"/>
+  <text x="189" y="113" class="val">3.20 ms (3.2x)</text>
+
+  <text x="28" y="156" class="label">64x64, r=6</text>
+  <rect x="170" y="138" width="48" height="13" rx="3" fill="#4b5563"/>
+  <text x="225" y="149" class="val">13.47 ms</text>
+  <rect x="170" y="154" width="11" height="13" rx="3" fill="#fbbf24"/>
+  <text x="188" y="165" class="val">2.75 ms (4.9x)</text>
+
+  <text x="28" y="208" class="label">128x128, r=6</text>
+  <rect x="170" y="190" width="145" height="13" rx="3" fill="#4b5563"/>
+  <text x="322" y="201" class="val">40.30 ms</text>
+  <rect x="170" y="206" width="34" height="13" rx="3" fill="#fbbf24"/>
+  <text x="211" y="217" class="val">9.57 ms (4.2x)</text>
+
+  <text x="28" y="260" class="label">256x256, r=6</text>
+  <rect x="170" y="242" width="433" height="13" rx="3" fill="#4b5563"/>
+  <text x="610" y="253" class="val">120.16 ms</text>
+  <rect x="170" y="258" width="129" height="13" rx="3" fill="#fbbf24"/>
+  <text x="306" y="269" class="val">35.95 ms (3.3x)</text>
+</svg>
