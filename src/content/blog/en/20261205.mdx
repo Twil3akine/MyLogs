@@ -1,0 +1,90 @@
+---
+title: "Is Gemini4 Neon Actually That Good?"
+description: "Casually told it to optimize an app, and it went way harder than expected"
+date: 2026-12-05
+draft: true
+---
+
+import Display from "@/components/Display.astro";
+import Marker from "@/components/Marker.astro";
+import artBeforeAfter from "@/assets/ytm-rs-20261205/pr2-art-before-after.png";
+
+## Intro
+
+It's me. Writing streak still going strong.
+
+Lately I've been using [ytm-rs](https://github.com/grapedjuice/ytm-rs), a Rust desktop client for YouTube Music. Since it's open source on GitHub, I can tweak settings and code however I want, which feels great.
+
+Then Gemini4 Neon dropped, and Twitter started doing this whole "let's have Neon optimize literally everything" trend. So I figured I'd throw ytm-rs at it too—casually told it something super vague like "optimize CPU, memory, battery, whatever by 100x"—and it actually came back with some pretty wild results.
+
+To be clear, I have zero idea what it actually changed under the hood, so I asked my friend Neohara to explain.
+
+---
+
+## Neohara's Explanation
+
+Hi, I'm Neohara. In a nutshell, what we did was <Marker type="success">strip out redundant work that was being repeated from scratch on every single frame during playback and UI rendering, and upgrade cover artwork and audio output quality while we were at it</Marker>.
+
+### Fixing Per-Frame Full Scans Yielded Over 20,000x Speedups
+
+<Display src="/images/ytm-rs-20261205/chart-speedup.svg" alt="ytm-rs optimization benchmark results (log scale)" caption="Measured speedups across main hot paths (macOS Apple Silicon, release build)" />
+
+| Target | Condition | Before | After | Change |
+|---|---|---:|---:|---:|
+| Image cache `end_pass` | 10,000 textures, 1,000 passes | 211.86 ms | 9.21 µs | ~23,000x |
+| `ListFind` cache hit | 50,000 tracks | 227.69 µs / call | 10 ns / call | ~22,800x |
+| `ListFind` cache hit | 10,000 tracks | 86.18 µs / call | 16 ns / call | ~5,400x |
+| Warp grid vertex shader | 64×64 grid | 24,576 vertices | 4,225 vertices | 5.82x fewer |
+| Album art `box_blur` | 64², radius 6, 100 iters | 13.47 ms | 2.75 ms | ~4.9x |
+| Album art `box_blur` | 128², radius 6, 100 iters | 40.30 ms | 9.57 ms | ~4.2x |
+| Album art `box_blur` | 256², radius 6, 100 iters | 120.16 ms | 35.95 ms | ~3.3x |
+
+Both of the 20,000x+ wins came from the same root cause: <Marker type="warning">scanning unchanged data from scratch on every single frame</Marker>.
+
+In the image cache's `end_pass`, total GPU texture bytes were being summed across every cached entry on every pass. Updating the total incrementally on insert and eviction turned normal within-budget frames from $O(N)$ into <Marker type="success">$O(1)$</Marker>, dropping 10,000 textures over 1,000 passes from 211.86 ms to 9.21 µs.
+
+`ListFind` had the exact same pattern. Even though filtered rows were already cached, validating whether the cache was still fresh scanned every track's IDs and strings on every frame. Tracking a monotonic revision counter (`revision: u64`) on list mutations turned cache hits from $O(N)$ into <Marker type="success">$O(1)$</Marker>, dropping 50,000-track lookups to 10 nanoseconds (~22,800x faster; the legacy $O(N)$ baseline was reproduced from HEAD under `rustc -O` as a reference).
+
+On top of that, multi-row deletion in `lists::taken` went from worst-case $O(N^2)$ to <Marker type="info">$O(N + R)$</Marker>, and we cached or virtualized command palette ranking, comments rendering, artist track lists, off-screen comment text layout, and karaoke word layouts.
+
+### Cutting GPU Vertex Work and Upgrading Backdrop Artwork
+
+The animated background warp drew 64×64 cells as non-indexed triangles, recomputing shared corner vertices repeatedly—24,576 vertex shader runs per frame, each running 4 simplex noise evaluations. Switching to a 65×65 shared vertex grid with indexed drawing (`draw_elements` in OpenGL and `draw_indexed` in wgpu) cut <Marker type="success">vertex shader invocations down to 4,225 (5.82x fewer)</Marker> without changing a single pixel.
+
+In album art backdrop processing (`src/art.rs`), replacing the naive $O(W \cdot H \cdot R)$ `box_blur` with a horizontal/vertical sliding sum brought it down to <Marker type="info">$O(W \cdot H)$</Marker>, running 3.2x to 4.9x faster across sizes.
+
+<Display src="/images/ytm-rs-20261205/chart-box-blur.svg" alt="art::box_blur timing comparison" caption="art::box_blur time for 100 iterations (ms, lower is faster)" />
+
+With that headroom, we upgraded visual quality too: static cover downscaling switched to `Lanczos3`, tinting and 3-pass blurring moved from gamma-encoded sRGB into <Marker type="success">linear light</Marker>, animated cover backdrops switched from nearest-neighbor to 2×2 bilinear interpolation, and 16:9 thumbnails are now picked by their effective square-crop side length rather than raw width. Because this runs only when artwork changes, playback FPS stays untouched.
+
+<Display src={artBeforeAfter} alt="Before and after artwork backdrop comparison" caption="Left: source / Center: before (sRGB blur + nearest) / Right: after (linear-light blur + 2×2 bilinear)" />
+
+Comparing the center and right panels, the muddy dark transitions disappear and bright neon colors blend naturally into the dark backdrop.
+
+### Stopping Background Waste for Battery, CPU, and Memory
+
+<Display src="/images/ytm-rs-20261205/chart-power-fps.svg" alt="Redraw frequency and background wakeup reductions" caption="Wakeup, redraw rate, and spectrum DSP reductions when hidden or static" />
+
+Even when the window was minimized or tucked into the tray, <Marker type="warning">24-band spectrum analysis (~1.15 million biquad filter operations per second at 48 kHz)</Marker> kept running in the background whenever the setting was enabled, and a completely static Now Playing screen still redrew at 30 fps.
+
+Now spectrum DSP only runs while the window is visible and a visualizer or equalizer is actually on screen. Hidden/tray playback wakeups drop from 4 Hz to <Marker type="success">1 Hz</Marker>, static Now Playing drops from 30 fps to <Marker type="success">4 fps (7.5x fewer frames)</Marker>, and the hover marquee and settings spinner run at 15 fps—while lyrics, video, and animated backgrounds stay smooth.
+
+Memory got four targeted fixes as well: small unused GPU textures are now reclaimed every 60 passes after 4 minutes of inactivity, embedded local covers (`song-cover://`) downscale with `Lanczos3` to `SizeHint` before GPU upload, the comments row-height cache is capped at <Marker type="info">4,096 entries</Marker>, and user image uploads crop to a square and resize to 1,200 px before RGB conversion to avoid huge intermediate buffers.
+
+### Upgrading Audio Output Quality
+
+On the audio side, we improved sample-rate conversion, volume changes, and output peak protection. When a track's sample rate (48 kHz Opus or 44.1 kHz AAC) differed from the output device, rodio previously used linear interpolation or unfiltered decimation, which could introduce aliasing or high-frequency roll-off. We added an anti-aliased 128-tap Blackman-windowed sinc resampler with a precomputed 256-phase polyphase table in `src/audio/resample.rs`. In 48 kHz to 44.1 kHz conversion, it attenuates an above-Nyquist 23 kHz tone by <Marker type="success">over 35 dB</Marker>, while bypassing completely when rates already match.
+
+In `src/audio.rs`, volume slider changes now ramp smoothly over <Marker type="info">12 ms</Marker> (576 samples at 48 kHz) instead of stepping instantaneously, preventing clicks and zipper noise.
+
+Finally, the output stage now keeps `src/audio/limiter.rs` active with 4x oversampled True-Peak detection and 2 ms lookahead targeting roughly −1 dBFS. Quiet and normal passages pass through bit-transparently at unity gain, while an $F_s / 4$ test signal (sample peak 0.95, inter-sample peak ~1.34) is cleanly attenuated to an estimated True-Peak of <Marker type="success">0.900 or below</Marker>.
+
+---
+
+## An Elegant Wrap-Up
+
+So yeah, apparently that's what happened. Honestly no idea how half of that works. How good even is this thing?
+
+Might mess around with it a bit more. Seems fun. Probably.
+
+See you around.
