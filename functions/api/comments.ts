@@ -46,6 +46,7 @@ interface WorkersAiBinding {
       messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
       max_tokens?: number;
       temperature?: number;
+      response_format?: { type: "json_object" };
     },
   ) => Promise<{ response?: string } | unknown>;
 }
@@ -242,7 +243,8 @@ async function moderateComment(
   try {
     const result = await ai.run(MODERATION_MODEL, {
       temperature: 0,
-      max_tokens: 180,
+      max_tokens: 1024,
+      response_format: { type: "json_object" },
       messages: [
         {
           role: "system",
@@ -264,7 +266,19 @@ async function moderateComment(
     const parsed = parseModerationResponse(result);
     if (parsed) return parsed;
 
-    const preview = JSON.stringify(result)?.slice(0, 80) ?? "empty";
+    const choice =
+      typeof result === "object" &&
+      result !== null &&
+      "choices" in result &&
+      Array.isArray((result as { choices?: unknown }).choices)
+        ? ((result as { choices: Array<Record<string, unknown>> }).choices[0] ?? null)
+        : null;
+    const preview = choice
+      ? JSON.stringify({
+          finish_reason: choice.finish_reason,
+          content: (choice.message as { content?: unknown } | undefined)?.content,
+        }).slice(0, 100)
+      : (JSON.stringify(result)?.slice(0, 100) ?? "empty");
     return {
       checked: false,
       flagged: false,
