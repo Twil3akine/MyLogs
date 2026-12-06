@@ -1,0 +1,56 @@
+---
+title: "『Kagamina』と云ふ物を作らん"
+description: "iPhoneからMacを快適に操作したいんだよおおおお"
+date: 2026-12-06
+draft: false
+---
+
+import Link from "@/components/Link.astro";
+import LinkCard from "@/components/LinkCard.astro";
+import Marker from "@/components/Marker.astro";
+
+
+
+私。ものづくりをしてみん。
+
+ある頃、我思ふ。「iPhoneからMacを操作してみん」。
+
+けふ話題のGemini4 Neonを使って、作ってみん。
+
+と思い立ったがイチジク、作ってみたのが、Pure Swift製のリモートデスクトップアプリ、[Kagamina](https://github.com/Twil3akine/Kagamina)。
+
+iPhoneからMacをサクッと操作したい場面って意外とあるんだけど、どうせならApple純正の仕組みだけ使って、遅延が少なくて気持ちよく動くやつを自分で作ったらおもろいんじゃないかと思った次第。
+
+で、Gemini4 Neonに投げていったら、すぐに完成してしまって、なんか現代社会を感じた。Macの画面がiPhoneにヌルッと映って、カーソルも動くし音も出るし、iPhoneのキーボードから日本語もそのまま打てる。しかも6桁のパスコードを入れるだけで暗号化されて、Tailscale越しにそのまま繋がる。割とちゃんとアプリになっててすごい。
+
+やっぱり形になると、「普段使いするならこれも欲しいな」って欲が出てくるもので、そのまま機能を増やし続けた。ログイン時に自動で立ち上がるようにしたり、同じLAN内ならIPを打たずに見つかるようにしたり、マルチディスプレイの切り替えや物理キーボード対応も入れて『俺の最強ツヨツヨアプリ』を作れたと思うんじゃ。
+
+さらに自分で触ってると細かいところが気になってくるので、Retinaのまま文字がくっきり見えるようにしたり、画面が動いていないときや無音のときは省電力でサボるようにしたり、横画面の切り替えボタンや設定の保存も足してみた。
+
+勢いでQRコードを読み取るだけで一発ペアリングできる機能や、接続先の保存、自動再接続、繋いでいるあいだはMacが勝手にスリープしない仕組み、画面をそのまま触れるダイレクトタッチ操作なんかも追加しておいた。やりたい放題すぎる。
+
+これからも普段使いするかは知らんけど、割と実用レベルのものが作れたんじゃないかなって思う。
+
+<LinkCard href="https://github.com/Twil3akine/Kagamina" variant="image" />
+
+---
+
+ついでに今日やった細かいこともまとめて書いておこうかなと。
+
+まず、前から手元で使っていたMacのクラムシェル常駐ツール `keepawake` を省電力仕様に直して、せっかくなのでGitHubにも上げてみた。
+
+蓋を閉じたまま裏作業を続けられるんだけど、Wi-Fiが繋がっているときは即画面消灯＋低電力モードに切り替わって、Wi-Fiが切れていたら自動で止まる。
+
+Kagaminaと合わせて「蓋を閉じたMacにiPhoneから繋ぐ」運用に噛み合っていい感じ。
+
+<LinkCard href="https://github.com/Twil3akine/keepawake" variant="image" />
+
+---
+
+あと、普段使っている`ytm-rs`とこのサイトを連携させて、<Link href="/profile/#youtube-music">プロフィールのYouTube Music欄</Link> に今聴いている曲や再生履歴が出るようにした。
+
+と言うても、基本的に常に戌亥とこの <Link href="https://www.youtube.com/playlist?list=OLAK5uy_kRngR4_YsIrDiDYoTOKZQ7Z-H4WUAjhoo" external>Telescope</Link> と <Link href="https://www.youtube.com/playlist?list=OLAK5uy_l3SMtI25bdED7ZAw5DTZqxFIS5JiBc_70" external>Oneday</Link> のアルバムをループ再生してるから、見ても面白くないかも？
+
+---
+
+それでは、また。
