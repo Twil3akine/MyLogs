@@ -14,7 +14,7 @@ interface HistoryRow {
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const url = new URL(request.url);
-  const limit = clampLimit(url.searchParams.get("limit"), 10, 20);
+  const limit = clampLimit(url.searchParams.get("limit"), 200, 500);
   try {
     const rows = await env.PAGE_VIEWS_DB.prepare(
       `SELECT id, video_id, title, artists_json, album, image_url, youtube_url,

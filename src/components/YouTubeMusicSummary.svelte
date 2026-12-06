@@ -133,11 +133,11 @@
 
     const refreshLists = async (signal: AbortSignal) => {
       const results = await Promise.allSettled([
-        fetch("/api/ytm/recently-played?limit=10", { signal }).then(async (response) => {
+        fetch("/api/ytm/recently-played?limit=200", { signal }).then(async (response) => {
           if (!response.ok) throw new Error("recently-played request failed");
           return (await response.json()) as { items: RecentTrack[] };
         }),
-        fetch("/api/ytm/top-tracks?limit=5", { signal }).then(async (response) => {
+        fetch("/api/ytm/top-tracks?limit=10", { signal }).then(async (response) => {
           if (!response.ok) throw new Error("top-tracks request failed");
           return (await response.json()) as { items: TopTrack[] };
         }),
