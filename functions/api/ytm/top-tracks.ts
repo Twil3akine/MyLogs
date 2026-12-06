@@ -18,7 +18,7 @@ const MAX_TIED_ROWS = 100;
 
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const url = new URL(request.url);
-  const limit = clampLimit(url.searchParams.get("limit"), 10, 20);
+  const limit = clampLimit(url.searchParams.get("limit"), 20, 50);
   try {
     const rows = await env.PAGE_VIEWS_DB.prepare(
       `WITH counts AS (

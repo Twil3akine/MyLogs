@@ -137,7 +137,7 @@
           if (!response.ok) throw new Error("recently-played request failed");
           return (await response.json()) as { items: RecentTrack[] };
         }),
-        fetch("/api/ytm/top-tracks?limit=10", { signal }).then(async (response) => {
+        fetch("/api/ytm/top-tracks?limit=20", { signal }).then(async (response) => {
           if (!response.ok) throw new Error("top-tracks request failed");
           return (await response.json()) as { items: TopTrack[] };
         }),
@@ -404,7 +404,7 @@
   .list-track-copy .track-title { font-size: 0.82rem; }
   .list-track-copy .artists { font-size: 0.72rem; }
   .time-label { margin-left: auto; font-variant-numeric: tabular-nums; }
-  .rank { width: 1.5rem; flex: 0 0 1.5rem; color: var(--ytm-red); font-size: 0.75rem; font-weight: 700; text-align: center; }
+  .rank { width: 1.75rem; flex: 0 0 1.75rem; color: var(--ytm-red); font-size: 0.75rem; font-weight: 700; text-align: center; }
   .top-list .cover { width: 2.5rem; height: 2.5rem; flex-basis: 2.5rem; }
   .plays-pill { padding: 0.2rem 0.5rem; border: 1px solid var(--theme-border); color: var(--theme-text); opacity: 0.75; font-size: 0.68rem; }
   .empty-state { padding: 1.2rem 0.25rem; color: var(--theme-text); opacity: 0.62; text-align: center; }
