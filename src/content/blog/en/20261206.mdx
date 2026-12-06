@@ -1,0 +1,54 @@
+---
+title: 'Wherein I Shall Craft a Thing Called "Kagamina"'
+description: "I just wanna control my Mac comfortably from my iPhoneeeee"
+date: 2026-12-06
+draft: false
+---
+
+import Link from "@/components/Link.astro";
+import LinkCard from "@/components/LinkCard.astro";
+import Marker from "@/components/Marker.astro";
+
+It's me. I shall try my hand at making something.
+
+One day, thus thought I: "Methinks I shall control my Mac from my iPhone."
+
+Today, with the much-talked-about Gemini4 Neon, I shall build it.
+
+And so, on a total whim, I built a pure-Swift remote desktop app called [Kagamina](https://github.com/Twil3akine/Kagamina).
+
+There are surprisingly many times when I want to quickly poke at my Mac from my iPhone, and I figured it'd be way more fun to build my own low-latency, smooth-feeling app using nothing but Apple's native stack.
+
+So I started throwing ideas at Gemini4 Neon, and it came together so fast it honestly gave me a taste of the modern era. My Mac's screen streams smoothly to my iPhone, the cursor moves, audio plays, and I can even type Japanese straight from the iOS keyboard. On top of that, everything gets encrypted just by entering a 6-digit passcode and connects right over Tailscale. It actually turned out like a proper app, which is pretty wild.
+
+Once it started taking shape, I got greedy—"if I'm gonna use this for real, I want this too"—and just kept piling on features. Launch at login, automatic discovery on the same LAN without typing an IP, multi-display switching, physical keyboard support... pretty sure I just built *my ultimate overpowered app*.
+
+Then as I kept using it myself, little details started bugging me, so I made text stay crisp at native Retina resolution, made it slack off in power-saving mode when the screen isn't moving or there's no audio, and added a landscape toggle button plus persistent settings.
+
+Riding that momentum, I also threw in instant QR code pairing, saved host profiles, auto-reconnect, keeping the Mac from sleeping while connected, and direct-touch mode so you can just tap the screen directly. Zero restraint.
+
+No idea if I'll actually keep using it every day, but I think it ended up genuinely practical.
+
+<LinkCard href="https://github.com/Twil3akine/Kagamina" variant="image" />
+
+---
+
+While I'm at it, here are a few smaller things I did today too.
+
+First, I reworked `keepawake`, a clamshell background-runner tool for Mac that I've been using locally, to be more power-efficient and figured I might as well put it up on GitHub.
+
+It lets your Mac keep running background tasks with the lid closed—when Wi-Fi is connected, it immediately turns off the display and switches to Low Power Mode, and if Wi-Fi is off, it stops automatically.
+
+Paired with Kagamina for a "connect from iPhone to a closed-lid Mac" setup, it fits together really nicely.
+
+<LinkCard href="https://github.com/Twil3akine/keepawake" variant="image" />
+
+---
+
+Also, I wired up my daily-driver `ytm-rs` with this site so that what I'm currently listening to and my listening history show up in the <Link href="/en/profile/#youtube-music">YouTube Music section on my profile</Link>.
+
+That said, I'm basically just looping Inui Toko's <Link href="https://www.youtube.com/playlist?list=OLAK5uy_kRngR4_YsIrDiDYoTOKZQ7Z-H4WUAjhoo" external>Telescope</Link> and <Link href="https://www.youtube.com/playlist?list=OLAK5uy_l3SMtI25bdED7ZAw5DTZqxFIS5JiBc_70" external>Oneday</Link> albums all the time, so maybe it's not that interesting to look at?
+
+---
+
+See you around.
