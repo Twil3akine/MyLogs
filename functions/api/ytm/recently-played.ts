@@ -17,34 +17,24 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const limit = clampLimit(url.searchParams.get("limit"), 200, 500);
   try {
     const rows = await env.PAGE_VIEWS_DB.prepare(
-      `WITH recent AS (
-         SELECT track_key,
-                MAX(played_at) AS latest_played_at
+      `WITH week AS MATERIALIZED (
+         SELECT id, track_key, video_id, title, artists_json, album,
+                image_url, youtube_url, duration_ms, played_at
          FROM ytm_play_history
          WHERE played_at >= ?1
-         GROUP BY track_key
-         ORDER BY latest_played_at DESC
-         LIMIT ?2
+       ),
+       dedup AS (
+         SELECT id, video_id, title, artists_json, album,
+                image_url, youtube_url, duration_ms, played_at,
+                ROW_NUMBER() OVER (PARTITION BY track_key ORDER BY played_at DESC, id DESC) AS rn
+         FROM week
        )
-       SELECT latest.id,
-              latest.video_id,
-              latest.title,
-              latest.artists_json,
-              latest.album,
-              latest.image_url,
-              latest.youtube_url,
-              latest.duration_ms,
-              latest.played_at
-       FROM recent
-       JOIN ytm_play_history AS latest
-         ON latest.id = (
-           SELECT candidate.id
-           FROM ytm_play_history AS candidate
-           WHERE candidate.track_key = recent.track_key
-           ORDER BY candidate.played_at DESC, candidate.id DESC
-           LIMIT 1
-         )
-       ORDER BY latest.played_at DESC`,
+       SELECT id, video_id, title, artists_json, album,
+              image_url, youtube_url, duration_ms, played_at
+       FROM dedup
+       WHERE rn = 1
+       ORDER BY played_at DESC
+       LIMIT ?2`,
     ).bind(Date.now() - 7 * 24 * 60 * 60 * 1000, limit).all<HistoryRow>();
 
     return jsonResponse({ items: (rows.results ?? []).map((row) => ({
