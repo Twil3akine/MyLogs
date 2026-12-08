@@ -65,13 +65,24 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
   try {
     if (method === "GET") {
+      const cacheKey = new URL("/api/views", requestURL.origin);
+      cacheKey.searchParams.set("path", path);
+      const cache = typeof caches === "undefined" ? undefined : caches.default;
+      const keyRequest = new Request(cacheKey.toString(), { method: "GET" });
+      if (cache) {
+        const cached = await cache.match(keyRequest);
+        if (cached) return cached;
+      }
       const result = await context.env.PAGE_VIEWS_DB.prepare(
         "SELECT views FROM page_views WHERE path = ?1",
       )
         .bind(path)
         .first<{ views: number }>();
 
-      return jsonResponse({ views: result?.views ?? 0 });
+      const response = jsonResponse({ views: result?.views ?? 0 });
+      response.headers.set("Cache-Control", "public, max-age=0, s-maxage=60");
+      if (cache) context.waitUntil(cache.put(keyRequest, response.clone()));
+      return response;
     }
 
     const result = await context.env.PAGE_VIEWS_DB.prepare(

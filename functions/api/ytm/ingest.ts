@@ -148,11 +148,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       if (existing) {
         deduplicated = true;
       } else {
-        await db.prepare(
+        const inserted = await db.prepare(
           `INSERT INTO ytm_play_history
              (track_key, video_id, title, artists_json, album, image_url, youtube_url,
               duration_ms, played_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+           RETURNING id`,
         ).bind(
           trackKey,
           videoId,
@@ -163,6 +164,59 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
           youtubeUrl,
           durationMs,
           playedAt,
+        ).first<{ id: number }>();
+        if (!inserted) throw new Error("History insert did not return an id");
+        await db.prepare(
+          `INSERT INTO ytm_track_stats
+             (track_key, play_count, last_played_at, latest_history_id, video_id,
+              title, artists_json, album, image_url, youtube_url, duration_ms)
+           VALUES (?1, 1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+           ON CONFLICT(track_key) DO UPDATE SET
+             play_count = ytm_track_stats.play_count + 1,
+             last_played_at = MAX(ytm_track_stats.last_played_at, excluded.last_played_at),
+             latest_history_id = CASE
+               WHEN excluded.last_played_at > ytm_track_stats.last_played_at
+                 OR (excluded.last_played_at = ytm_track_stats.last_played_at
+                     AND excluded.latest_history_id > ytm_track_stats.latest_history_id)
+               THEN excluded.latest_history_id ELSE ytm_track_stats.latest_history_id END,
+             video_id = CASE
+               WHEN excluded.last_played_at > ytm_track_stats.last_played_at
+                 OR (excluded.last_played_at = ytm_track_stats.last_played_at
+                     AND excluded.latest_history_id > ytm_track_stats.latest_history_id)
+               THEN excluded.video_id ELSE ytm_track_stats.video_id END,
+             title = CASE
+               WHEN excluded.last_played_at > ytm_track_stats.last_played_at
+                 OR (excluded.last_played_at = ytm_track_stats.last_played_at
+                     AND excluded.latest_history_id > ytm_track_stats.latest_history_id)
+               THEN excluded.title ELSE ytm_track_stats.title END,
+             artists_json = CASE
+               WHEN excluded.last_played_at > ytm_track_stats.last_played_at
+                 OR (excluded.last_played_at = ytm_track_stats.last_played_at
+                     AND excluded.latest_history_id > ytm_track_stats.latest_history_id)
+               THEN excluded.artists_json ELSE ytm_track_stats.artists_json END,
+             album = CASE
+               WHEN excluded.last_played_at > ytm_track_stats.last_played_at
+                 OR (excluded.last_played_at = ytm_track_stats.last_played_at
+                     AND excluded.latest_history_id > ytm_track_stats.latest_history_id)
+               THEN excluded.album ELSE ytm_track_stats.album END,
+             image_url = CASE
+               WHEN excluded.last_played_at > ytm_track_stats.last_played_at
+                 OR (excluded.last_played_at = ytm_track_stats.last_played_at
+                     AND excluded.latest_history_id > ytm_track_stats.latest_history_id)
+               THEN excluded.image_url ELSE ytm_track_stats.image_url END,
+             youtube_url = CASE
+               WHEN excluded.last_played_at > ytm_track_stats.last_played_at
+                 OR (excluded.last_played_at = ytm_track_stats.last_played_at
+                     AND excluded.latest_history_id > ytm_track_stats.latest_history_id)
+               THEN excluded.youtube_url ELSE ytm_track_stats.youtube_url END,
+             duration_ms = CASE
+               WHEN excluded.last_played_at > ytm_track_stats.last_played_at
+                 OR (excluded.last_played_at = ytm_track_stats.last_played_at
+                     AND excluded.latest_history_id > ytm_track_stats.latest_history_id)
+               THEN excluded.duration_ms ELSE ytm_track_stats.duration_ms END`,
+        ).bind(
+          trackKey, playedAt, inserted.id, videoId, title, artistsJson, album,
+          imageUrl, youtubeUrl, durationMs,
         ).run();
         recorded = true;
       }

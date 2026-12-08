@@ -129,9 +129,12 @@
     let requestController: AbortController | undefined;
     let pollTimer: number | undefined;
     let lastNowPlayingRefreshAt = 0;
+    let lastListsRefreshAt = 0;
     let initialDataLoaded = false;
+    const listRefreshCooldownMs = 2 * 60_000;
 
     const refreshLists = async (signal: AbortSignal) => {
+      lastListsRefreshAt = Date.now();
       const results = await Promise.allSettled([
         fetch("/api/ytm/recently-played?limit=200", { signal }).then(async (response) => {
           if (!response.ok) throw new Error("recently-played request failed");
@@ -173,7 +176,11 @@
         endpointSuccess[0] = true;
         nowPlaying = result;
         progressMs = Math.max(0, result.track?.progressMs ?? 0);
-        if (refreshListsOnTrackChange && previousVideoId !== (result.track?.videoId ?? null)) {
+        if (
+          refreshListsOnTrackChange &&
+          previousVideoId !== (result.track?.videoId ?? null) &&
+          Date.now() - lastListsRefreshAt >= listRefreshCooldownMs
+        ) {
           await refreshLists(signal);
         }
       } catch {
