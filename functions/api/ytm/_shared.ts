@@ -8,6 +8,40 @@ export function jsonResponse(body: object, status = 200) {
   return Response.json(body, { status, headers: jsonHeaders });
 }
 
+interface CacheContext {
+  request: Request;
+  waitUntil(promise: Promise<unknown>): void;
+}
+
+export async function withEdgeCache(
+  context: CacheContext,
+  canonicalUrl: URL,
+  cacheControl: string,
+  createResponse: () => Promise<Response>,
+): Promise<Response> {
+  const cacheKey = new Request(canonicalUrl.toString(), { method: "GET" });
+  const edgeCache = typeof caches === "undefined" ? undefined : caches.default;
+  if (edgeCache) {
+    const cached = await edgeCache.match(cacheKey);
+    if (cached) return cached;
+  }
+
+  const response = await createResponse();
+  if (!response.ok) return response;
+
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", cacheControl);
+  const cacheable = new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+  if (edgeCache) {
+    context.waitUntil(edgeCache.put(cacheKey, cacheable.clone()));
+  }
+  return cacheable;
+}
+
 export function parseArtists(value: string | null): string[] {
   if (!value) return [];
   try {
