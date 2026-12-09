@@ -8,6 +8,7 @@ const TRACKED_PATH_PREFIXES = [
 const MAX_AUTHOR_LENGTH = 40;
 const MAX_BODY_LENGTH = 1000;
 const RATE_LIMIT_MS = 30 * 1000;
+const MAX_REQUEST_BODY_BYTES = 8 * 1024;
 const FLAG_CONFIDENCE_THRESHOLD = 0.65;
 const MODERATION_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 
@@ -140,6 +141,13 @@ function serializeComment(row: CommentRow) {
     flagCategory: row.flag_category || "none",
     flagConfidence: Number(row.flag_confidence ?? 0),
   };
+}
+
+function parseLimit(value: string | null): number {
+  if (value === null || value.trim() === "") return 100;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 100;
+  return Math.max(1, Math.min(200, Math.trunc(parsed)));
 }
 
 function buildModerationFromObject(parsed: {
@@ -395,18 +403,36 @@ export const onRequest: PagesFunction<CommentsEnv> = async (context) => {
       return jsonResponse({ error: "Invalid page path" }, 400);
     }
 
+    const limit = parseLimit(requestURL.searchParams.get("limit"));
+    const afterIdValue = requestURL.searchParams.get("afterId");
+    let afterId: number | null = null;
+    if (afterIdValue !== null && afterIdValue !== "") {
+      const parsed = Number(afterIdValue);
+      if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+        return jsonResponse({ error: "Invalid afterId cursor" }, 400);
+      }
+      afterId = parsed;
+    }
+
     try {
       const { results } = await context.env.PAGE_VIEWS_DB.prepare(
         `SELECT id, path, parent_id, author, body, created_at, is_flagged, flag_category, flag_confidence
          FROM comments
-         WHERE path = ?1
-         ORDER BY created_at ASC, id ASC`,
+         WHERE path = ?1 AND (?2 IS NULL OR id > ?2)
+         ORDER BY created_at ASC, id ASC
+         LIMIT ?3`,
       )
-        .bind(path)
+        .bind(path, afterId, limit + 1)
         .all<CommentRow>();
 
+      const page = results ?? [];
+      const hasMore = page.length > limit;
+      const comments = page.slice(0, limit);
+
       return jsonResponse({
-        comments: (results ?? []).map(serializeComment),
+        comments: comments.map(serializeComment),
+        hasMore,
+        nextAfterId: hasMore ? comments[comments.length - 1]?.id ?? null : null,
       });
     } catch (error) {
       console.error(
@@ -425,9 +451,18 @@ export const onRequest: PagesFunction<CommentsEnv> = async (context) => {
     return jsonResponse({ error: "Forbidden" }, 403);
   }
 
+  const contentLength = Number(context.request.headers.get("Content-Length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BODY_BYTES) {
+    return jsonResponse({ error: "Payload too large" }, 413);
+  }
+
   let payload: CommentPayload;
   try {
-    payload = (await context.request.json()) as CommentPayload;
+    const body = await context.request.arrayBuffer();
+    if (body.byteLength > MAX_REQUEST_BODY_BYTES) {
+      return jsonResponse({ error: "Payload too large" }, 413);
+    }
+    payload = JSON.parse(new TextDecoder().decode(body)) as CommentPayload;
   } catch {
     return jsonResponse({ error: "Invalid JSON body" }, 400);
   }
@@ -474,23 +509,6 @@ export const onRequest: PagesFunction<CommentsEnv> = async (context) => {
     // Rate limit per IP hash
     const ipHash = await hashClientIp(context.request);
     const now = Date.now();
-    const rateLimit = await context.env.PAGE_VIEWS_DB.prepare(
-      "SELECT last_posted_at FROM comment_rate_limits WHERE ip_hash = ?1",
-    )
-      .bind(ipHash)
-      .first<{ last_posted_at: number }>();
-
-    if (rateLimit && now - rateLimit.last_posted_at < RATE_LIMIT_MS) {
-      const retryAfterSec = Math.ceil(
-        (RATE_LIMIT_MS - (now - rateLimit.last_posted_at)) / 1000,
-      );
-      return jsonResponse(
-        { error: "Please wait a moment before posting again", retryAfter: retryAfterSec },
-        429,
-        { "Retry-After": String(retryAfterSec) },
-      );
-    }
-
     // Resolve parent comment if provided
     let resolvedParentId: number | null = null;
     if (requestedParentId !== null) {
@@ -504,6 +522,26 @@ export const onRequest: PagesFunction<CommentsEnv> = async (context) => {
         return jsonResponse({ error: "Parent comment not found" }, 400);
       }
       resolvedParentId = parent.parent_id ?? parent.id;
+    }
+
+    const rateLimit = await context.env.PAGE_VIEWS_DB.prepare(
+      `INSERT INTO comment_rate_limits (ip_hash, last_posted_at) VALUES (?1, ?2)
+       ON CONFLICT(ip_hash) DO UPDATE SET last_posted_at = excluded.last_posted_at
+       WHERE excluded.last_posted_at - comment_rate_limits.last_posted_at >= ?3`,
+    ).bind(ipHash, now, RATE_LIMIT_MS).run();
+
+    if (rateLimit.meta.changes === 0) {
+      const previous = await context.env.PAGE_VIEWS_DB.prepare(
+        "SELECT last_posted_at FROM comment_rate_limits WHERE ip_hash = ?1",
+      ).bind(ipHash).first<{ last_posted_at: number }>();
+      const retryAfterSec = Math.max(1, Math.ceil(
+        (RATE_LIMIT_MS - (now - (previous?.last_posted_at ?? now))) / 1000,
+      ));
+      return jsonResponse(
+        { error: "Please wait a moment before posting again", retryAfter: retryAfterSec },
+        429,
+        { "Retry-After": String(retryAfterSec) },
+      );
     }
 
     // Run Cloudflare Workers AI moderation (fails open if unavailable)
@@ -529,13 +567,9 @@ export const onRequest: PagesFunction<CommentsEnv> = async (context) => {
       throw new Error("Comment insert did not return a row");
     }
 
-    await context.env.PAGE_VIEWS_DB.prepare(
-      `INSERT INTO comment_rate_limits (ip_hash, last_posted_at)
-       VALUES (?1, ?2)
-       ON CONFLICT(ip_hash) DO UPDATE SET last_posted_at = excluded.last_posted_at`,
-    )
-      .bind(ipHash, now)
-      .run();
+    context.waitUntil(context.env.PAGE_VIEWS_DB.prepare(
+      "DELETE FROM comment_rate_limits WHERE last_posted_at < ?1",
+    ).bind(now - 24 * 60 * 60 * 1000).run());
 
     const webhookUrl = context.env.COMMENT_WEBHOOK_URL?.trim();
     if (webhookUrl) {

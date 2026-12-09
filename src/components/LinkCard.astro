@@ -1,4 +1,7 @@
 ---
+import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+
 export interface Props {
   href: string;
   variant?: "default" | "image";
@@ -11,9 +14,72 @@ interface LinkCardMeta {
 }
 
 const FETCH_TIMEOUT_MS = 5000;
+const CACHE_PATH = resolve(process.cwd(), ".cache/linkcard-cache.json");
+const SUCCESS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const FAILURE_TTL_MS = 24 * 60 * 60 * 1000;
 const metaCacheKey = "__mylogsLinkCardMetaCache";
 const metaCache = ((globalThis as Record<string, unknown>)[metaCacheKey] ??=
   new Map<string, Promise<LinkCardMeta>>()) as Map<string, Promise<LinkCardMeta>>;
+
+interface DiskCacheEntry {
+  meta: LinkCardMeta;
+  fetchedAt: number;
+  success: boolean;
+}
+
+const diskCacheKey = "__mylogsLinkCardDiskCache";
+const diskCache = ((globalThis as Record<string, unknown>)[diskCacheKey] ??=
+  new Map<string, DiskCacheEntry>()) as Map<string, DiskCacheEntry>;
+const diskLoadKey = "__mylogsLinkCardDiskLoad";
+const diskLoaded = ((globalThis as Record<string, unknown>)[diskLoadKey] ??=
+  readFile(CACHE_PATH, "utf8")
+    .then((contents) => {
+      const entries = JSON.parse(contents) as Record<string, DiskCacheEntry>;
+      for (const [href, entry] of Object.entries(entries)) {
+        if (entry?.meta && typeof entry.fetchedAt === "number") diskCache.set(href, entry);
+      }
+    })
+    .catch(() => undefined)) as Promise<void>;
+
+const limiterKey = "__mylogsLinkCardLimiter";
+const limiter = ((globalThis as Record<string, unknown>)[limiterKey] ??= {
+  active: 0,
+  queue: [] as Array<() => void>,
+}) as { active: number; queue: Array<() => void> };
+function withFetchLimit<T>(operation: () => Promise<T>): Promise<T> {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const run = () => {
+      limiter.active++;
+      operation().then(resolvePromise, rejectPromise).finally(() => {
+        limiter.active--;
+        limiter.queue.shift()?.();
+      });
+    };
+    if (limiter.active < 6) run();
+    else limiter.queue.push(run);
+  });
+}
+
+const writeChainKey = "__mylogsLinkCardWriteChain";
+function persistDiskCache() {
+  const globalState = globalThis as Record<string, unknown>;
+  const previousWrite = (globalState[writeChainKey] as Promise<void> | undefined) ?? Promise.resolve();
+  const nextWrite = previousWrite.then(async () => {
+    await mkdir(dirname(CACHE_PATH), { recursive: true });
+    const temporaryPath = `${CACHE_PATH}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}.tmp`;
+    await writeFile(temporaryPath, JSON.stringify(Object.fromEntries(diskCache)), "utf8");
+    await rename(temporaryPath, CACHE_PATH);
+  }).catch((error) => console.error("LinkCard cache write failed", error));
+  globalState[writeChainKey] = nextWrite;
+  return nextWrite;
+}
+
+const exitHandlerKey = "__mylogsLinkCardExitHandlerRegistered";
+const globalState = globalThis as Record<string, unknown>;
+if (typeof process !== "undefined" && !globalState[exitHandlerKey]) {
+  globalState[exitHandlerKey] = true;
+  process.once("beforeExit", () => { void persistDiskCache(); });
+}
 
 function decodeHTMLEntities(text: string) {
   return text
@@ -27,15 +93,13 @@ function decodeHTMLEntities(text: string) {
     .replace(/&quot;/g, '"');
 }
 
-async function fetchLinkCardMeta(href: string): Promise<LinkCardMeta> {
+async function fetchLinkCardMeta(href: string): Promise<{ meta: LinkCardMeta; success: boolean }> {
   let title = href;
   let description = '';
   let image = '';
 
   try {
-    const response = await fetch(href, {
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
+    const response = await fetch(href, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (response.ok) {
       const html = await response.text();
 
@@ -56,12 +120,13 @@ async function fetchLinkCardMeta(href: string): Promise<LinkCardMeta> {
         /<meta[^>]*property="og:image"[^>]*content="([^"]*)"[^>]*>/i,
       );
       if (imgMatch) image = decodeHTMLEntities(imgMatch[1]);
+      return { meta: { title, description, image }, success: true };
     }
   } catch {
     console.error(`LinkCard fetch failed for ${href}`);
   }
 
-  return { title, description, image };
+  return { meta: { title, description, image }, success: false };
 }
 
 const { href, variant = "default" } = Astro.props;
@@ -69,7 +134,16 @@ const domain = new URL(href).hostname;
 
 let metaPromise = metaCache.get(href);
 if (!metaPromise) {
-  metaPromise = fetchLinkCardMeta(href);
+  metaPromise = (async () => {
+    await diskLoaded;
+    const cached = diskCache.get(href);
+    const ttl = cached?.success ? SUCCESS_TTL_MS : FAILURE_TTL_MS;
+    if (cached && Date.now() - cached.fetchedAt < ttl) return cached.meta;
+    const result = await withFetchLimit(() => fetchLinkCardMeta(href));
+    diskCache.set(href, { ...result, fetchedAt: Date.now() });
+    await persistDiskCache();
+    return result.meta;
+  })();
   metaCache.set(href, metaPromise);
 }
 const { title, description, image } = await metaPromise;
@@ -110,7 +184,7 @@ const { title, description, image } = await metaPromise;
   {
     image && (
       <div class="thumbnail">
-        <img src={image} alt={title} loading="lazy" />
+        <img src={image} alt={title} width="640" height="360" loading="lazy" />
       </div>
     )
   }

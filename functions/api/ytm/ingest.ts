@@ -1,5 +1,7 @@
 import { jsonResponse } from "./_shared";
 
+const MAX_BODY_BYTES = 16 * 1024;
+
 type YtmEvent = "now_playing" | "paused" | "stopped" | "scrobble";
 
 interface IngestPayload {
@@ -38,12 +40,26 @@ function optionalInteger(value: unknown): number | null {
 }
 
 function isArtists(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every(
-    (artist) => typeof artist === "string" && artist.trim().length > 0,
+  return Array.isArray(value) && value.length <= 50 && value.every(
+    (artist) => typeof artist === "string" && artist.trim().length > 0 && artist.length <= 200,
   );
 }
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+async function invalidateYtmCaches(requestUrl: string, recorded: boolean): Promise<void> {
+  if (typeof caches === "undefined" || !caches.default) return;
+  const origin = new URL(requestUrl).origin;
+  const urls = [
+    "/api/ytm/now-playing",
+    "/api/ytm/summary?recentLimit=20&topLimit=20",
+  ];
+  if (recorded) {
+    urls.push("/api/ytm/recently-played?limit=20", "/api/ytm/top-tracks?limit=20");
+  }
+  await Promise.all(urls.map((path) => caches.default.delete(new Request(new URL(path, origin), { method: "GET" }))));
+}
+
+export const onRequestPost: PagesFunction<Env> = async (context) => {
+  const { request, env } = context;
   const configuredToken = env.YTM_INGEST_TOKEN;
   if (!configuredToken) return jsonResponse({ error: "Ingest token is not configured" }, 503);
 
@@ -53,9 +69,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     return jsonResponse({ error: "Unauthorized" }, 401);
   }
 
+  const contentLength = Number(request.headers.get("Content-Length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return jsonResponse({ error: "Payload too large" }, 413);
+  }
+
   let payload: IngestPayload;
   try {
-    payload = await request.json() as IngestPayload;
+    const body = await request.arrayBuffer();
+    if (body.byteLength > MAX_BODY_BYTES) return jsonResponse({ error: "Payload too large" }, 413);
+    payload = JSON.parse(new TextDecoder().decode(body)) as IngestPayload;
   } catch {
     return jsonResponse({ error: "Invalid JSON body" }, 400);
   }
@@ -64,6 +87,22 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (event === "play") event = "now_playing";
   if (event !== "now_playing" && event !== "paused" && event !== "stopped" && event !== "scrobble") {
     return jsonResponse({ error: "Invalid event" }, 400);
+  }
+
+  for (const [field, value, maximum] of [
+    ["title", payload.title, 500],
+    ["album", payload.album, 500],
+    ["videoId", payload.videoId, 128],
+    ["imageUrl", payload.imageUrl, 2048],
+    ["youtubeUrl", payload.youtubeUrl, 2048],
+  ] as const) {
+    if (typeof value === "string" && value.length > maximum) {
+      return jsonResponse({ error: `${field} is too long` }, 400);
+    }
+  }
+  if (payload.artists !== undefined && (!Array.isArray(payload.artists) || payload.artists.length > 50 ||
+      payload.artists.some((artist) => typeof artist === "string" && artist.length > 200))) {
+    return jsonResponse({ error: "artists must contain at most 50 names of 200 characters or fewer" }, 400);
   }
 
   const now = Date.now();
@@ -76,6 +115,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
          VALUES (1, 'stopped', ?1)
          ON CONFLICT(id) DO UPDATE SET status = 'stopped', updated_at = excluded.updated_at`,
       ).bind(now).run();
+      context.waitUntil(invalidateYtmCaches(request.url, false));
       return jsonResponse({ ok: true, event, recorded: false, deduplicated: false });
     }
 
@@ -222,6 +262,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       }
     }
 
+    context.waitUntil(invalidateYtmCaches(request.url, recorded));
     return jsonResponse({ ok: true, event, recorded, deduplicated });
   } catch (error) {
     console.error(JSON.stringify({

@@ -7,11 +7,14 @@ import {
 
 type Props = (LocalImageProps | RemoteImageProps) & {
   description?: string;
+  loading?: "lazy" | "eager";
+  fetchpriority?: "high" | "low" | "auto";
 };
 
 const {
   description,
   loading = "lazy",
+  fetchpriority,
   decoding = "async",
   class: className,
   ...props
@@ -22,6 +25,7 @@ const {
   <AstroImage
     {...props}
     loading={loading}
+    fetchpriority={fetchpriority}
     decoding={decoding}
     class:list={["ravin-image", className]}
   />
