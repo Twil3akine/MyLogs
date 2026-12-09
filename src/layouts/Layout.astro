@@ -1,7 +1,7 @@
 ---
 import "@/styles/base.css";
 import "@/styles/custom.css";
-import "katex/dist/katex.min.css";
+import katexCssUrl from "katex/dist/katex.min.css?url";
 import { ClientRouter } from "astro:transitions";
 import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
@@ -23,6 +23,7 @@ interface Props {
   articleDate?: string;
   type?: "website" | "article";
   noindex?: boolean;
+  hasMath?: boolean;
   alternatePath?: string | null;
   frontmatter?: {
     title?: string;
@@ -37,6 +38,7 @@ const {
   lang = "ja",
   type = "website",
   noindex = false,
+  hasMath = false,
   articleDate,
   alternatePath: alternatePathProp,
   frontmatter
@@ -133,9 +135,10 @@ const navLinks = [
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400..800&family=Ubuntu+Mono:wght@400;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800&family=Ubuntu+Mono:wght@400;700&display=swap"
       rel="stylesheet"
     />
+    {hasMath && <link rel="stylesheet" href={katexCssUrl} />}
 
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content={type} />

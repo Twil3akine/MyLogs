@@ -30,6 +30,8 @@
           heading: "Comments",
           anonymous: "Anonymous",
           loading: "Loading comments...",
+          loadMore: "Load more",
+          loadingMore: "Loading...",
           empty: "No comments yet. Be the first to leave one.",
           unavailable: "Comments are available when running with Cloudflare Pages Functions.",
           loadError: "Failed to load comments.",
@@ -64,6 +66,8 @@
           heading: "コメント",
           anonymous: "名無し",
           loading: "コメントを読み込み中...",
+          loadMore: "もっと見る",
+          loadingMore: "読み込み中...",
           empty: "まだコメントはありません。",
           unavailable: "コメント機能は Cloudflare Pages 環境（または dev:pages）で動作します。",
           loadError: "コメントの読み込みに失敗しました。",
@@ -97,6 +101,10 @@
   );
 
   let comments = $state<CommentItem[]>([]);
+  let hasMore = $state(false);
+  let nextAfterId = $state<string | number | null>(null);
+  let loadingMore = $state(false);
+  let paginationError = $state("");
   let loading = $state(true);
   let unavailable = $state(false);
   let loadError = $state("");
@@ -192,10 +200,8 @@
       unavailable = false;
       loadError = "";
       try {
-        const res = await fetch(
-          `/api/comments?path=${encodeURIComponent(currentPath)}`,
-          { method: "GET" },
-        );
+        const query = new URLSearchParams({ path: currentPath, limit: "100" });
+        const res = await fetch(`/api/comments?${query}`, { method: "GET" });
         if (res.status === 404) {
           if (!cancelled) unavailable = true;
           return;
@@ -203,9 +209,15 @@
         if (!res.ok) {
           throw new Error(`Status ${res.status}`);
         }
-        const data = (await res.json()) as { comments?: CommentItem[] };
+        const data = (await res.json()) as {
+          comments?: CommentItem[];
+          hasMore?: boolean;
+          nextAfterId?: string | number | null;
+        };
         if (!cancelled) {
           comments = Array.isArray(data.comments) ? data.comments : [];
+          hasMore = data.hasMore === true;
+          nextAfterId = data.nextAfterId ?? null;
         }
       } catch {
         if (!cancelled) {
@@ -225,6 +237,37 @@
       window.clearTimeout(highlightTimer);
     };
   });
+
+  async function loadMoreComments() {
+    if (loadingMore || !hasMore || nextAfterId == null) return;
+    loadingMore = true;
+    paginationError = "";
+    try {
+      const query = new URLSearchParams({
+        path,
+        limit: "100",
+        afterId: String(nextAfterId),
+      });
+      const res = await fetch(`/api/comments?${query}`);
+      if (!res.ok) throw new Error(`Status ${res.status}`);
+      const data = (await res.json()) as {
+        comments?: CommentItem[];
+        hasMore?: boolean;
+        nextAfterId?: string | number | null;
+      };
+      const seen = new Set(comments.map((comment) => comment.id));
+      comments = [
+        ...comments,
+        ...(Array.isArray(data.comments) ? data.comments.filter((comment) => !seen.has(comment.id)) : []),
+      ];
+      hasMore = data.hasMore === true;
+      nextAfterId = data.nextAfterId ?? null;
+    } catch {
+      paginationError = copy.loadError;
+    } finally {
+      loadingMore = false;
+    }
+  }
 
   async function submitComment(event: SubmitEvent) {
     event.preventDefault();
@@ -359,6 +402,15 @@
           </li>
         {/each}
       </ol>
+    {/if}
+
+    {#if hasMore}
+      <div class="comments-pagination">
+        {#if paginationError}<p class="comments-error" role="alert">{paginationError}</p>{/if}
+        <button type="button" class="comment-submit" onclick={loadMoreComments} disabled={loadingMore}>
+          {loadingMore ? copy.loadingMore : copy.loadMore}
+        </button>
+      </div>
     {/if}
 
     <form class="comment-form" onsubmit={submitComment}>

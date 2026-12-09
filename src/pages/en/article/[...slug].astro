@@ -46,6 +46,7 @@ const { Content, headings } = await render(post);
   type="article"
   noindex={post.data.hidden}
   articleDate={post.data.date.toISOString()}
+  hasMath={/\$\$?[\s\S]+?\$\$?/.test(post.body ?? "")}
   alternatePath={hasTranslation ? undefined : null}
 >
   <MarkdownLayout

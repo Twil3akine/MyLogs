@@ -1,19 +1,4 @@
-import { clampLimit, jsonResponse, parseArtists, withEdgeCache } from "./_shared";
-
-interface TopTrackRow {
-  track_key: string;
-  video_id: string | null;
-  title: string;
-  artists_json: string;
-  album: string | null;
-  image_url: string | null;
-  youtube_url: string | null;
-  duration_ms: number | null;
-  play_count: number;
-  last_played_at: number;
-}
-
-const MAX_TIED_ROWS = 100;
+import { clampLimit, jsonResponse, rankTopTracks, topTracksQuery, withEdgeCache, type TopTrackRow } from "./_shared";
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { request, env } = context;
@@ -24,33 +9,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   return withEdgeCache(context, cacheUrl,
     "public, max-age=60, s-maxage=300", async () => {
     try {
-      const rows = await env.PAGE_VIEWS_DB.prepare(
-        `SELECT track_key, video_id, title, artists_json, album, image_url,
-                youtube_url, duration_ms, play_count, last_played_at, latest_history_id
-         FROM ytm_track_stats INDEXED BY idx_ytm_track_stats_top
-         ORDER BY play_count DESC, last_played_at DESC, track_key ASC
-         LIMIT ?1`,
-      ).bind(MAX_TIED_ROWS).all<TopTrackRow>();
-      let rank = 0;
-      let previousPlayCount: number | undefined;
-      const items = (rows.results ?? []).flatMap((row, index) => {
-        if (row.play_count !== previousPlayCount) rank = index + 1;
-        previousPlayCount = row.play_count;
-        if (rank > limit) return [];
-        return [{
-          trackKey: row.track_key,
-          videoId: row.video_id,
-          title: row.title,
-          artists: parseArtists(row.artists_json),
-          album: row.album,
-          imageUrl: row.image_url,
-          youtubeUrl: row.youtube_url,
-          durationMs: row.duration_ms,
-          playCount: row.play_count,
-          lastPlayedAt: row.last_played_at,
-          rank,
-        }];
-      });
+      const rows = await topTracksQuery(env.PAGE_VIEWS_DB).all<TopTrackRow>();
+      const items = rankTopTracks(rows.results ?? [], limit);
       return jsonResponse({ items });
     } catch (error) {
       console.error(JSON.stringify({

@@ -136,7 +136,7 @@
     const refreshLists = async (signal: AbortSignal) => {
       lastListsRefreshAt = Date.now();
       const results = await Promise.allSettled([
-        fetch("/api/ytm/recently-played?limit=200", { signal }).then(async (response) => {
+        fetch("/api/ytm/recently-played?limit=20", { signal }).then(async (response) => {
           if (!response.ok) throw new Error("recently-played request failed");
           return (await response.json()) as { items: RecentTrack[] };
         }),
@@ -209,7 +209,55 @@
       requestController?.abort();
       requestController = new AbortController();
       const { signal } = requestController;
-      await Promise.all([refreshNowPlaying(false, signal), refreshLists(signal)]);
+      try {
+        const response = await fetch("/api/ytm/summary?recentLimit=20&topLimit=20", { signal });
+        if (response.ok) {
+          const result = (await response.json()) as {
+            nowPlaying: { status: "playing" | "paused" | "not_playing"; track: NowPlayingTrack | null };
+            recentlyPlayed: { tracks: RecentTrack[] };
+            topTracks: { tracks: TopTrack[] };
+          };
+          if (disposed) return;
+          nowPlaying = result.nowPlaying;
+          progressMs = Math.max(0, result.nowPlaying.track?.progressMs ?? 0);
+          const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+          recentTracks = result.recentlyPlayed.tracks.filter((track) => track.playedAt >= cutoff);
+          topTracks = result.topTracks.tracks;
+          endpointSuccess = [true, true, true];
+          loaded = true;
+          return;
+        }
+      } catch {
+        if (disposed || signal.aborted) return;
+      }
+
+      if (disposed) return;
+      const fallback = await Promise.allSettled([
+        fetch("/api/ytm/now-playing", { signal }).then(async (res) => {
+          if (!res.ok) throw new Error("now-playing request failed");
+          return (await res.json()) as { status: "playing" | "paused" | "not_playing"; track: NowPlayingTrack | null };
+        }),
+        fetch("/api/ytm/recently-played?limit=20", { signal }).then(async (res) => {
+          if (!res.ok) throw new Error("recently-played request failed");
+          return (await res.json()) as { items: RecentTrack[] };
+        }),
+        fetch("/api/ytm/top-tracks?limit=20", { signal }).then(async (res) => {
+          if (!res.ok) throw new Error("top-tracks request failed");
+          return (await res.json()) as { items: TopTrack[] };
+        }),
+      ]);
+      if (disposed) return;
+      endpointSuccess = fallback.map((result) => result.status === "fulfilled");
+      if (fallback[0].status === "fulfilled") {
+        nowPlaying = fallback[0].value;
+        progressMs = Math.max(0, fallback[0].value.track?.progressMs ?? 0);
+      }
+      if (fallback[1].status === "fulfilled") {
+        const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+        recentTracks = fallback[1].value.items.filter((track) => track.playedAt >= cutoff);
+      }
+      if (fallback[2].status === "fulfilled") topTracks = fallback[2].value.items;
+      loaded = true;
     };
 
     const onVisibilityChange = () => {

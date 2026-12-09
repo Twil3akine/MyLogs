@@ -1,4 +1,7 @@
 import { getCollection, type CollectionEntry } from "astro:content";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
+import { join, resolve } from "node:path";
 // フォントとキャラ画像は ?inline でバンドルに埋め込む（prerender時の実ファイル参照は dist 側で解決できないため）
 // @ts-ignore: バイナリアセットのインライン読み込み
 import regularFontDataUri from "../assets/fonts/NotoSansJP-Regular.otf?inline";
@@ -24,6 +27,8 @@ import {
 
 const WIDTH = 1200;
 const HEIGHT = 630;
+const OGP_TEMPLATE_VERSION = "v1";
+const OGP_CACHE_DIR = resolve(process.cwd(), ".cache/ogp");
 
 const COLORS = {
   text: "#171717",
@@ -143,10 +148,30 @@ export interface OgInput {
   date: Date;
   category: string;
   kind: OgKind;
+  lang?: PostLocale;
   tags?: string[];
 }
 
 export async function renderOgPng(input: OgInput): Promise<Buffer> {
+  const cacheKey = createHash("sha256")
+    .update(JSON.stringify({
+      template: OGP_TEMPLATE_VERSION,
+      title: input.title,
+      description: input.description,
+      date: input.date.toISOString(),
+      category: input.category,
+      lang: input.lang ?? "ja",
+      type: input.kind,
+      tags: input.tags ?? [],
+    }))
+    .digest("hex");
+  const cachePath = join(OGP_CACHE_DIR, `${cacheKey}.png`);
+  try {
+    return await readFile(cachePath);
+  } catch {
+    // A cache miss is expected on the first build or after inputs change.
+  }
+
   const { fonts, characterSrc, characterAiSlopSrc } = await loadAssets();
   const chip = input.kind === "blog" ? COLORS.chipBlog : COLORS.chipArticle;
   const aiSlop = (input.tags ?? []).includes(AI_SLOP_TAG);
@@ -352,7 +377,12 @@ export async function renderOgPng(input: OgInput): Promise<Buffer> {
   const png = new Resvg(svg, { fitTo: { mode: "width", value: WIDTH } })
     .render()
     .asPng();
-  return Buffer.from(png);
+  const output = Buffer.from(png);
+  await mkdir(OGP_CACHE_DIR, { recursive: true });
+  const temporaryPath = `${cachePath}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+  await writeFile(temporaryPath, output);
+  await rename(temporaryPath, cachePath);
+  return output;
 }
 
 export function ogImagePath(kind: OgKind, locale: PostLocale, slug: string) {
@@ -376,6 +406,7 @@ export async function ogResponse(post: CollectionEntry<OgKind>, kind: OgKind) {
     date: post.data.date,
     category: post.data.category,
     kind,
+    lang: post.filePath?.match(/\.en\.mdx?$/) ? "en" : "ja",
     tags: post.data.tags,
   });
   return new Response(new Uint8Array(png), {

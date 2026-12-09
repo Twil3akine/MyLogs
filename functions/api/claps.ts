@@ -140,21 +140,27 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   try {
     const voterHash = await hashVoter(context.request);
 
-    if (payload.clapped) {
-      await context.env.PAGE_VIEWS_DB.prepare(
+    const writeStatement = payload.clapped
+      ? context.env.PAGE_VIEWS_DB.prepare(
         "INSERT OR IGNORE INTO page_claps (path, voter_hash) VALUES (?1, ?2)",
-      )
-        .bind(path, voterHash)
-        .run();
-    } else {
-      await context.env.PAGE_VIEWS_DB.prepare(
+      ).bind(path, voterHash)
+      : context.env.PAGE_VIEWS_DB.prepare(
         "DELETE FROM page_claps WHERE path = ?1 AND voter_hash = ?2",
-      )
-        .bind(path, voterHash)
-        .run();
-    }
+      ).bind(path, voterHash);
 
-    const summary = await getClapSummary(context.env.PAGE_VIEWS_DB, path, voterHash);
+    const [, summaryResult] = await context.env.PAGE_VIEWS_DB.batch([
+      writeStatement,
+      context.env.PAGE_VIEWS_DB.prepare(
+        `SELECT COUNT(*) AS count,
+                SUM(CASE WHEN voter_hash = ?2 THEN 1 ELSE 0 END) AS clapped
+         FROM page_claps WHERE path = ?1`,
+      ).bind(path, voterHash),
+    ]);
+    const row = summaryResult.results?.[0] as ClapSummaryRow | undefined;
+    const summary = {
+      count: Number(row?.count ?? 0),
+      clapped: Number(row?.clapped ?? 0) > 0,
+    };
     return jsonResponse(summary);
   } catch (error) {
     console.error(
