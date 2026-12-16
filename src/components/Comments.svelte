@@ -407,7 +407,7 @@
     {#if hasMore}
       <div class="comments-pagination">
         {#if paginationError}<p class="comments-error" role="alert">{paginationError}</p>{/if}
-        <button type="button" class="comment-submit" onclick={loadMoreComments} disabled={loadingMore}>
+        <button type="button" class="comment-load-more" onclick={loadMoreComments} disabled={loadingMore}>
           {loadingMore ? copy.loadingMore : copy.loadMore}
         </button>
       </div>
@@ -459,7 +459,7 @@
         <span class="comment-char-count">
           {body.length} / {MAX_BODY_LENGTH}
         </span>
-        <button type="submit" class="comment-submit" disabled={submitting}>
+        <button type="submit" class="comment-submit post-action" aria-busy={submitting} disabled={submitting}>
           {submitting ? copy.submitting : copy.submit}
         </button>
       </div>
@@ -692,23 +692,28 @@
   }
 
   .comment-submit {
-    padding: 0.55rem 1.1rem;
-    border: 1px solid var(--theme-accent);
     border-radius: 6px;
-    background: var(--theme-accent);
-    color: #ffffff;
+  }
+
+  .comment-load-more {
+    padding: 0.55rem 1.1rem;
+    border: 1px solid var(--theme-border);
+    border-radius: 6px;
+    background: var(--theme-bg);
+    color: var(--theme-text);
     font-family: inherit;
     font-size: 0.88rem;
     font-weight: 600;
     cursor: pointer;
-    transition: opacity 0.15s ease;
+    transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
   }
 
-  .comment-submit:hover:not(:disabled) {
-    opacity: 0.9;
+  .comment-load-more:hover:not(:disabled) {
+    border-color: var(--theme-accent);
+    background: var(--theme-accent-bg);
   }
 
-  .comment-submit:disabled {
+  .comment-load-more:disabled {
     opacity: 0.55;
     cursor: not-allowed;
   }
