@@ -102,7 +102,7 @@
     type="button"
     class:clapped
     class:unavailable
-    class="clap-button"
+    class="clap-button post-action"
     aria-pressed={clapped}
     aria-label={clapped ? copy.ariaRemove : copy.ariaAdd}
     title={unavailable ? copy.unavailableTitle : undefined}
@@ -120,46 +120,6 @@
     margin-top: 2.5rem;
     display: flex;
     justify-content: flex-end;
-  }
-
-  .clap-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.55rem;
-    padding: 0.6rem 1.15rem;
-    border: 1px solid var(--theme-border);
-    border-radius: 999px;
-    background: var(--theme-bg);
-    color: var(--theme-text);
-    font-family: inherit;
-    font-size: 0.92rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      border-color 0.2s ease,
-      background-color 0.2s ease,
-      color 0.2s ease,
-      transform 0.15s ease;
-  }
-
-  .clap-button:hover:not(:disabled) {
-    border-color: var(--theme-accent);
-    background: var(--theme-accent-bg);
-  }
-
-  .clap-button:active:not(:disabled) {
-    transform: scale(0.96);
-  }
-
-  .clap-button.clapped {
-    border-color: var(--theme-accent);
-    background: var(--theme-accent-bg);
-    color: var(--theme-accent);
-  }
-
-  .clap-button:disabled {
-    opacity: 0.65;
-    cursor: not-allowed;
   }
 
   .clap-icon {

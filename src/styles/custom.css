@@ -7,6 +7,47 @@
   --theme-accent-bg: rgba(122, 153, 207, 0.15);
 }
 
+.post-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.6rem 1.15rem;
+  border: 1px solid var(--theme-border);
+  border-radius: 999px;
+  background: var(--theme-bg);
+  color: var(--theme-text);
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease,
+    transform 0.15s ease;
+}
+
+.post-action:hover:not(:disabled),
+.post-action[aria-pressed="true"],
+.post-action[aria-busy="true"] {
+  border-color: var(--theme-accent);
+  background: var(--theme-accent-bg);
+}
+
+.post-action:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.post-action[aria-pressed="true"],
+.post-action[aria-busy="true"] {
+  color: var(--theme-accent);
+}
+
+.post-action:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 .markdown-shell-article .markdown-content table {
   display: block;
   width: max-content;
