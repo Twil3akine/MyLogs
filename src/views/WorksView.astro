@@ -1,6 +1,6 @@
 ---
-import { worksContent } from "@/data/works";
-import type { Locale } from "@/data/locales";
+import { getLocalePrefix, type Locale } from "@/data/locales";
+import { worksContent, worksTimeline } from "@/data/works";
 
 interface Props {
   locale?: Locale;
@@ -8,8 +8,10 @@ interface Props {
 
 const { locale = "ja" } = Astro.props;
 const content = worksContent[locale];
-const visitLabel = locale === "ja" ? "見る" : "Visit";
-const sourceLabel = locale === "ja" ? "Source" : "Source";
+const prefix = getLocalePrefix(locale);
+const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const localize = (text: string | Record<Locale, string>) =>
+  typeof text === "string" ? text : text[locale];
 ---
 
 <section class="works-page">
@@ -18,66 +20,146 @@ const sourceLabel = locale === "ja" ? "Source" : "Source";
     <p>{content.lead}</p>
   </header>
 
-  {
-    content.sections.map((section) => (
-      <section class="works-section" aria-labelledby={`works-${section.title}`}>
-        <div class="section-heading">
-          <h2 id={`works-${section.title}`}>{section.title}</h2>
-          <p>{section.description}</p>
-        </div>
+  <div class="timeline">
+    {
+      worksTimeline.map(({ year, months }) => (
+        <section class="year" id={`y${year}`} aria-labelledby={`year-${year}`}>
+          <h2 id={`year-${year}`}>{year}</h2>
+          {months.map(({ month, items }) => (
+            <section class="month" aria-labelledby={`month-${year}-${month}`}>
+              <div class="marker" id={`month-${year}-${month}`}>
+                <time datetime={`${year}-${String(month).padStart(2, "0")}`}>
+                  {locale === "ja" ? <>{month}<small>月</small></> : monthNames[month - 1]}
+                </time>
+              </div>
+              {items.map((item) => (
+                <article>
+                  <h3>{item.title[locale]}</h3>
+                  <p>{item.description[locale]}</p>
+                  {"pullRequests" in item ? (
+                    <details>
+                      <summary>
+                        {locale === "ja"
+                          ? `${item.repo} のPR（${item.pullRequests.length}件）`
+                          : `${item.repo} (${item.pullRequests.length} PRs)`}
+                      </summary>
+                      <ul>
+                        {item.pullRequests.map((pr) => (
+                          <li>
+                            <a
+                              href={`https://github.com/${item.repo}/pull/${pr.number}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <span>#{pr.number}</span>
+                              {localize(pr.title)}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : (
+                    <div class="work-links">
+                      {item.links.map(({ label, href }) => {
+                        const internal = href.startsWith("/");
+                        return (
+                          <a
+                            href={internal ? prefix + href : href}
+                            target={internal ? undefined : "_blank"}
+                            rel={internal ? undefined : "noopener noreferrer"}
+                          >
+                            {localize(label)}
+                          </a>
+                        );
+                      })}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </section>
+          ))}
+        </section>
+      ))
+    }
+    <p class="dates-note">{content.dateNote}<br />{content.prNote}</p>
+  </div>
 
-        <div class="work-list">
-          {
-            section.items.map((item) => (
-              <article class:list={["work-card", item.featured && "work-card-featured"]}>
-                <div class="work-meta">
-                  <span>{item.period}</span>
-                  <span>{item.category}</span>
-                </div>
-
-                <h3>
-                  <a href={item.href} target={item.href.startsWith("http") ? "_blank" : undefined} rel={item.href.startsWith("http") ? "noopener noreferrer" : undefined}>
-                    {item.title}
-                  </a>
-                </h3>
-
-                <p>{item.description}</p>
-
-                <div class="work-links">
-                  <a href={item.href} target={item.href.startsWith("http") ? "_blank" : undefined} rel={item.href.startsWith("http") ? "noopener noreferrer" : undefined}>
-                    {visitLabel}
-                  </a>
-                  {
-                    item.sourceHref && (
-                      <a href={item.sourceHref} target="_blank" rel="noopener noreferrer">
-                        {sourceLabel}
-                      </a>
-                    )
-                  }
-                </div>
-              </article>
-            ))
-          }
-        </div>
-      </section>
-    ))
-  }
+  <aside>
+    <nav aria-label={content.tocLabel} data-works-toc>
+      <p>Table of Contents</p>
+      <ul>
+        {
+          worksTimeline.map(({ year, months }) => {
+            const count = months.reduce((total, month) => total + month.items.length, 0);
+            return (
+              <li>
+                <a href={`#y${year}`}>
+                  {year}
+                  <span>{locale === "ja" ? `${count}件` : `${count} entries`}</span>
+                </a>
+              </li>
+            );
+          })
+        }
+      </ul>
+    </nav>
+  </aside>
 </section>
 
-<style>
-  .works-page {
-    width: min(100%, 1040px);
-    margin: 0 auto;
-    padding: clamp(2.5rem, 7vw, 5rem) 0;
-  }
+<script>
+  document.addEventListener("astro:page-load", () => {
+    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>("[data-works-toc] a"));
+    if (!links.length) return;
 
+    const years = links.map((link) => document.getElementById(link.hash.slice(1))!);
+    let current = -1;
+
+    function updateYear() {
+      const offset = parseFloat(getComputedStyle(years[0]).scrollMarginTop) + 1;
+      let next = 0;
+      for (let i = 1; i < years.length; i++) {
+        if (years[i].getBoundingClientRect().top <= offset) next = i;
+      }
+      if (current === next) return;
+      links[current]?.removeAttribute("aria-current");
+      links[next].setAttribute("aria-current", "location");
+      current = next;
+    }
+
+    updateYear();
+    window.addEventListener("scroll", updateYear, { passive: true });
+    window.addEventListener("resize", updateYear);
+    document.addEventListener("astro:before-swap", () => {
+      window.removeEventListener("scroll", updateYear);
+      window.removeEventListener("resize", updateYear);
+    }, { once: true });
+  });
+</script>
+
+<style>
   :global(main.main-content) {
     max-width: none;
     width: 100%;
   }
 
+  .works-page {
+    --rail: 48px;
+    --gap: 22px;
+    --anchor-top: 5.5rem;
+    --title-center: calc(var(--font-size-card-title) * 1.35 / 2);
+    display: grid;
+    grid-template-columns: minmax(0, 768px) minmax(10rem, 14rem);
+    grid-template-areas: "intro ." "log aside";
+    align-items: start;
+    column-gap: clamp(2rem, 4vw, 3rem);
+    width: min(100%, 1040px);
+    margin: 0 auto;
+    padding: clamp(2.5rem, 7vw, 5rem) 0;
+  }
+
   .works-header {
-    margin-bottom: 3rem;
+    grid-area: intro;
+    margin-bottom: 2.25rem;
   }
 
   .works-header h1 {
@@ -86,163 +168,329 @@ const sourceLabel = locale === "ja" ? "Source" : "Source";
     line-height: 1.05;
   }
 
-  .works-header p,
-  .section-heading p {
+  .works-header p {
     margin: 1.2rem 0 0;
-    color: color-mix(in srgb, var(--theme-text), transparent 22%);
+    opacity: 0.78;
     font-size: var(--font-size-body-large);
     line-height: 1.9;
   }
 
-  .works-section {
-    display: grid;
-    grid-template-columns: minmax(10rem, 15rem) minmax(0, 1fr);
-    gap: clamp(2rem, 4vw, 3rem);
-    padding: 0 0 2.5rem;
-    border-bottom: 1px solid var(--theme-border);
+  .timeline {
+    grid-area: log;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
-  .works-section + .works-section {
-    padding-top: 2.5rem;
+  .year {
+    scroll-margin-top: var(--anchor-top);
+    margin-bottom: 3.4rem;
   }
 
-  .works-section:last-child {
-    padding-bottom: 0;
-    border-bottom: 0;
-  }
-
-  .section-heading {
-    position: sticky;
-    top: 5.5rem;
-    align-self: start;
-  }
-
-  .section-heading h2 {
-    margin: 0;
-    font-size: var(--font-size-section-title);
-    line-height: 1.25;
-  }
-
-  .section-heading p {
-    font-size: var(--font-size-body);
-    line-height: 1.75;
-  }
-
-  .work-list {
-    display: grid;
-    gap: 0;
-  }
-
-  .work-card {
-    display: grid;
-    gap: 0.8rem;
-    padding: 1.55rem 0 1.65rem;
-    border-bottom: 1px solid var(--theme-border);
-  }
-
-  .work-card:last-child {
-    border-bottom: 0;
-  }
-
-  .work-card-featured h3::after {
-    content: "Featured";
-    display: inline-flex;
-    align-items: center;
-    min-height: 1.35rem;
-    margin-left: 0.65rem;
-    padding: 0 0.55rem;
-    border: 1px solid color-mix(in srgb, var(--theme-accent), transparent 45%);
-    border-radius: 999px;
-    background: var(--theme-accent-bg);
-    color: var(--theme-accent);
-    font-size: 0.76rem;
-    font-weight: 800;
-    line-height: 1;
-    vertical-align: middle;
-  }
-
-  .work-meta {
+  .year h2 {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem;
-    color: color-mix(in srgb, var(--theme-text), transparent 45%);
-    font-family: var(--theme-font-mono);
-    font-size: 0.86rem;
-    font-weight: 700;
+    align-items: center;
+    gap: var(--gap);
+    margin: 0 0 1.75rem;
+    font: 700 var(--font-size-section-title)/1.35 var(--theme-font-mono);
+    letter-spacing: -0.025em;
   }
 
-  .work-meta span + span::before {
-    content: "/";
-    margin-right: 0.55rem;
-    color: color-mix(in srgb, var(--theme-text), transparent 65%);
+  .year h2::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--theme-border);
   }
 
-  .work-card h3 {
+  .month {
+    position: relative;
+    padding-left: calc(var(--rail) + var(--gap));
+  }
+
+  .month::before {
+    content: "";
+    position: absolute;
+    left: calc(var(--rail) / 2);
+    top: var(--title-center);
+    bottom: calc(-1 * var(--title-center));
+    width: 1px;
+    background: var(--theme-border);
+  }
+
+  .month:last-child::before {
+    bottom: 8px;
+  }
+
+  .marker {
+    position: absolute;
+    left: 0;
+    top: var(--title-center);
+    transform: translateY(-50%);
+    width: var(--rail);
+    text-align: center;
+    background: var(--theme-bg);
+    box-shadow: 0 0 0 6px var(--theme-bg);
+    font: 700 var(--font-size-date-large)/1.2 var(--theme-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .marker time {
+    opacity: 0.67;
+  }
+
+  .marker small {
+    margin-left: 2px;
+    font: 600 0.75rem/1 var(--theme-font-sans);
+  }
+
+  .month article {
+    position: relative;
+  }
+
+  .month article + article {
+    margin-top: 1.45rem;
+    padding-top: 1.4rem;
+    border-top: 1px solid var(--theme-border);
+  }
+
+  .month article + article::before {
+    content: "";
+    position: absolute;
+    left: calc(-1 * var(--gap) - var(--rail) / 2 - 3px);
+    top: calc(1.4rem + var(--title-center) - 3px);
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--theme-border);
+    box-shadow: 0 0 0 5px var(--theme-bg);
+  }
+
+  .month:not(:last-child) {
+    padding-bottom: 1.65rem;
+  }
+
+  .month:not(:last-child) article:last-child {
+    padding-bottom: 1.6rem;
+    border-bottom: 1px solid var(--theme-border);
+  }
+
+  .year h3 {
     margin: 0;
     font-size: var(--font-size-card-title);
     line-height: 1.35;
+    text-wrap: pretty;
   }
 
-  .work-card h3 a {
-    color: inherit;
-    text-decoration: none;
-    transition: color 0.2s ease;
-  }
-
-  .work-card h3 a:hover {
-    color: var(--theme-accent);
-  }
-
-  .work-card p {
-    max-width: 46rem;
-    margin: 0;
-    color: color-mix(in srgb, var(--theme-text), transparent 20%);
-    line-height: 1.8;
+  .year p {
+    max-width: 42rem;
+    margin: 0.5rem 0;
+    font-size: var(--font-size-body);
+    line-height: 1.75;
+    opacity: 0.76;
+    text-wrap: pretty;
   }
 
   .work-links {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem;
+    gap: 1.1rem;
   }
 
-  .work-links a {
+  .work-links a,
+  summary {
     color: var(--theme-accent);
-    font-size: 0.9rem;
-    font-weight: 700;
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    line-height: 1.6;
+  }
+
+  .timeline a {
     text-decoration: none;
   }
 
-  .work-links a:hover {
+  .timeline a:hover,
+  summary:hover {
     text-decoration: underline;
-    text-underline-offset: 0.2em;
+    text-underline-offset: 4px;
   }
 
-  @media (max-width: 760px) {
+  .work-links a::after {
+    content: "→";
+    padding-left: 4px;
+    font: 600 13px system-ui;
+  }
+
+  .work-links a[target="_blank"]::after {
+    content: "↗";
+  }
+
+  summary {
+    cursor: pointer;
+    list-style: none;
+    width: fit-content;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+
+  summary::after {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin: 0 0 3px 3px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+  }
+
+  details[open] summary::after {
+    transform: rotate(225deg);
+    margin-bottom: 0;
+  }
+
+  details ul {
+    list-style: none;
+    margin: 0.55rem 0 0;
+    padding: 0 0 0 1rem;
+    border-left: 1px solid var(--theme-border);
+  }
+
+  details li {
+    margin: 0.4rem 0;
+    line-height: 1.45;
+  }
+
+  details a {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    color: var(--theme-text);
+    font-size: var(--font-size-small);
+  }
+
+  details span {
+    color: var(--theme-accent);
+    min-width: 3rem;
+    font-family: var(--theme-font-mono);
+  }
+
+  .dates-note {
+    font-size: 0.82rem;
+    line-height: 1.8;
+    opacity: 0.68;
+    margin: 0;
+    padding-top: 1.2rem;
+    border-top: 1px solid var(--theme-border);
+  }
+
+  aside {
+    grid-area: aside;
+    position: sticky;
+    top: var(--anchor-top);
+    padding-left: 1rem;
+    border-left: 1px solid var(--theme-border);
+  }
+
+  aside p {
+    margin: 0 0 0.7rem;
+    font: 700 var(--font-size-small)/1.7 var(--theme-font-mono);
+    opacity: 0.58;
+  }
+
+  aside ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-width: 124px;
+  }
+
+  aside li {
+    margin-bottom: 0.45rem;
+  }
+
+  aside a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: relative;
+    color: inherit;
+    opacity: 0.68;
+    font: 500 1rem/1.5 var(--theme-font-mono);
+    text-decoration: none;
+  }
+
+  aside a span {
+    font: 400 0.78rem/1.5 var(--theme-font-sans);
+  }
+
+  aside a[aria-current],
+  aside a:hover {
+    color: var(--theme-accent);
+    font-weight: 700;
+    opacity: 1;
+  }
+
+  aside a[aria-current]::before {
+    content: "";
+    position: absolute;
+    left: calc(-1rem - 1.5px);
+    width: 2px;
+    height: 20px;
+    background: var(--theme-accent);
+  }
+
+  @media (max-width: 960px) {
     .works-page {
+      display: block;
+    }
+
+    aside {
+      display: none;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .works-page {
+      --rail: 36px;
+      --gap: 14px;
+      --title-center: 0.8rem;
       padding: 2rem 0 3rem;
     }
 
-    .works-header {
-      margin-bottom: 2.25rem;
+    .works-header p {
+      font-size: 1rem;
     }
 
-    .works-section {
-      display: block;
-      padding: 0 0 2rem;
+    .year {
+      margin-bottom: 2.5rem;
     }
 
-    .works-section + .works-section {
-      padding-top: 2rem;
+    .year h2 {
+      font-size: 1.3rem;
+      margin-bottom: 1.45rem;
     }
 
-    .section-heading {
-      position: static;
-      margin-bottom: 1.35rem;
+    .year h3 {
+      font-size: 1.1rem;
+      line-height: 1.45;
+    }
+
+    .year p {
+      font-size: 0.93rem;
+    }
+
+    .marker {
+      font-size: 1.05rem;
+    }
+
+    .marker small {
+      font-size: 0.68rem;
     }
 
     .work-links {
-      justify-content: flex-start;
+      gap: 0.8rem;
     }
   }
 </style>
