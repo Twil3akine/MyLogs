@@ -40,8 +40,8 @@ export const profileLanding = {
       },
       {
         label: "Works",
-        title: "作ったもの",
-        description: "個人開発、公開サービス、競プロまわりの活動をまとめてます。",
+        title: "これまでの活動",
+        description: "個人開発やOSSへの貢献、競プロの記録を月ごとにまとめています。",
         href: "/works/",
       },
       {
@@ -77,8 +77,8 @@ export const profileLanding = {
       },
       {
         label: "Works",
-        title: "Projects",
-        description: "Projects, public services, and competitive programming activities.",
+        title: "Activity timeline",
+        description: "My projects, open source contributions, and programming contests, month by month.",
         href: "/en/works/",
       },
       {
