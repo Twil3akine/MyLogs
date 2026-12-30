@@ -56,15 +56,39 @@ export const worksTimeline: WorkYear[] = [
         items: [
           {
             title: {
-              ja: "ytm-rs の画像描画や再生画面を改善",
-              en: "Improved image rendering and playback in ytm-rs",
+              ja: "黒猫がマウスカーソルを追いかける KuroPaw を公開",
+              en: "Released KuroPaw, a black cat that follows your cursor",
             },
             description: {
-              ja: "アルバム画像のキャッシュを見直し、歌詞やコメントを表示するときの処理を軽くしました。",
-              en: "I reworked the album art cache and reduced the work needed to redraw lyrics and comments.",
+              ja: "手を止めると、黒猫はデスクトップで丸くなって眠ります。Mac 版と Windows 試用版があります。",
+              en: "When you stop moving the mouse, the cat curls up on your desktop for a nap. KuroPaw is available for Mac, with a preview for Windows.",
             },
-            repo: "grapedjuice/ytm-rs",
+            links: [github("KuroPaw")],
+          },
+          {
+            title: {
+              ja: "Mac 向けのパッケージマネージャー NixMug を公開",
+              en: "Released NixMug, a package manager for Mac",
+            },
+            description: {
+              ja: "Apple Silicon 搭載の Mac で、Nix を使って CLI ツールをインストールできます。アプリのバックアップや新しい Mac への環境移行にも対応しています。",
+              en: "On Macs with Apple silicon, NixMug lets you install CLI tools with Nix, back up apps, and move your setup to a new Mac.",
+            },
+            links: [github("nixmug")],
+          },
+          {
+            title: {
+              ja: "Aeri（旧 ytm-rs）の画面描画と曲の並べ替えを改善",
+              en: "Improved rendering and song sorting in Aeri (formerly ytm-rs)",
+            },
+            description: {
+              ja: "アルバム画像のキャッシュを見直し、歌詞やコメントの表示を軽くしました。検索欄が空のときは曲名などの照合を省きました。",
+              en: "I reworked the album art cache and sped up redraws of lyrics and comments. Sorting now skips text matching when the search box is empty.",
+            },
+            repo: "grapedjuice/aeri",
             pullRequests: [
+              { number: 1085, title: "Background: reuse vertices when drawing the warp grid" },
+              { number: 1083, title: "Song lists: sort faster with an empty search" },
               { number: 1073, title: "Artist pages: build the play queue only when needed" },
               { number: 1072, title: "Comments: avoid copying whole threads on every redraw" },
               { number: 1026, title: "Command palette: speed up redraws in large libraries" },
@@ -84,19 +108,19 @@ export const worksTimeline: WorkYear[] = [
               en: "Built Kagamina to control a Mac from an iPhone",
             },
             description: {
-              ja: "Mac の画面と音声を iPhone に送り、日本語入力や複数画面の切り替えにも対応しました。",
-              en: "Kagamina streams the Mac’s screen and audio to an iPhone. It supports Japanese text input and switching between displays.",
+              ja: "Mac の画面と音声を転送し、日本語入力やディスプレイの切り替えにも対応しました。",
+              en: "Kagamina streams the Mac’s screen and audio, supports Japanese text input, and lets you switch between displays.",
             },
             links: [github("Kagamina")],
           },
           {
             title: {
               ja: "MacBook を閉じたまま使える keepawake を公開",
-              en: "Released keepawake to keep a MacBook awake with the lid closed",
+              en: "Released keepawake to prevent sleep when the MacBook lid is closed",
             },
             description: {
-              ja: "Kagamina と組み合わせて使う常駐ツールです。Wi-Fi が切れると自動で停止します。",
-              en: "I use this utility alongside Kagamina. It stops keeping the Mac awake when Wi-Fi disconnects.",
+              ja: "Kagamina と組み合わせて使う常駐ツールです。Wi-Fi が切れるとスリープ防止を解除します。",
+              en: "This utility runs in the background alongside Kagamina. It lets the Mac sleep again when Wi-Fi disconnects.",
             },
             links: [github("keepawake")],
           },
@@ -106,7 +130,7 @@ export const worksTimeline: WorkYear[] = [
               en: "Fixed weekday labels on the NoCream website",
             },
             description: {
-              ja: "emoji diary で木曜から土曜の見出しが正しい曜日を示すように直しました。",
+              ja: "emoji diary の木曜から土曜までの見出しを直しました。",
               en: "I corrected the Thursday, Friday, and Saturday headings in the emoji diary.",
             },
             links: [
@@ -119,8 +143,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Added comments, claps, and search to MyLogs",
             },
             description: {
-              ja: "感想を残せるようにし、キーワード検索や関連記事から次に読む記事を探せるようにしました。",
-              en: "Readers can now leave feedback and find their next post through keyword search or related articles.",
+              ja: "キーボードから検索を開けるようにし、記事の末尾に関連記事へのリンクを追加しました。",
+              en: "I added a keyboard shortcut for search and links to related articles at the end of posts.",
             },
             links: [{ label: { ja: "改修記", en: "Site update" }, href: "/blog/20261202/" }],
           },
@@ -146,8 +170,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Placed 201st out of 787 in the AHC074 With AI division",
             },
             description: {
-              ja: "AI と一緒にバーコードを表示する問題に取り組み、レーティングが 1696 から 1714 に上がりました。",
-              en: "I worked with AI on a barcode display problem. My rating rose from 1696 to 1714.",
+              ja: "紙を重ねてバーコードを表示する問題に取り組みました。レーティングは 1696 から 1714 に上がりました。",
+              en: "The challenge was to display barcodes by layering sheets of paper. My rating rose from 1696 to 1714.",
             },
             links: [
               contestReport("ahc-074"),
@@ -161,7 +185,7 @@ export const worksTimeline: WorkYear[] = [
         items: [
           {
             title: {
-              ja: "blender-open-mcp の処理を修正",
+              ja: "blender-open-mcp の API 呼び出しを修正",
               en: "Fixed API calls in blender-open-mcp",
             },
             description: {
@@ -174,8 +198,8 @@ export const worksTimeline: WorkYear[] = [
           },
           {
             title: {
-              ja: "OpenDots のエラー表示や実行時間の設定を改善",
-              en: "Improved error handling and timeouts in OpenDots",
+              ja: "OpenDots のエラー表示と実行時間の設定を改善",
+              en: "Improved how OpenDots displays errors and handles time limits",
             },
             description: {
               ja: "解決済みのエラーが会話履歴に残る問題を修正し、実行時間の上限を設定できるようにしました。",
@@ -196,8 +220,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Automated social preview images for MyLogs",
             },
             description: {
-              ja: "ブログや技術記事を共有したときに、タイトルが画像で伝わるようにしました。",
-              en: "I set up image generation so that shared blog posts and articles show their titles in the preview.",
+              ja: "ブログや技術記事を共有すると、プレビュー画像に記事のタイトルが表示されます。",
+              en: "When you share a blog post or article, its title appears in the preview image.",
             },
             links: [{ label: { ja: "制作記", en: "Development notes" }, href: "/blog/20261029/" }],
           },
@@ -218,8 +242,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Solved problems A through E in ABC481",
             },
             description: {
-              ja: "以前から整備していた幾何ライブラリが役に立ち、1 ペナルティで 5 問を解きました。",
-              en: "I put my geometry library to use and solved five problems with one penalty.",
+              ja: "E 問題で自作の幾何ライブラリが役に立ちました。ペナルティは全体で 1 回でした。",
+              en: "My geometry library came in handy on problem E. I finished the contest with one penalty.",
             },
             links: [contestReport("abc-481")],
           },
@@ -229,8 +253,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Built airctl and ime-hud for my Mac workflow",
             },
             description: {
-              ja: "別のマシンで動かす処理を SSH 経由で管理する CLI と、入力モードを画面に表示するツールです。",
-              en: "I use airctl to manage jobs on another machine over SSH and ime-hud to see the current input mode.",
+              ja: "airctl は別のマシンのジョブを SSH 経由で管理する CLI です。ime-hud は現在の入力モードを画面に表示します。",
+              en: "airctl is a CLI for managing jobs on another machine over SSH. ime-hud shows the current input mode on screen.",
             },
             links: [github("airctl", "airctl"), github("ime-hud", "ime-hud")],
           },
@@ -246,7 +270,7 @@ export const worksTimeline: WorkYear[] = [
             },
             description: {
               ja: "Rust でテンソル演算と自動微分を実装し、手書き数字の分類を試せるようにしました。",
-              en: "I implemented tensor operations and automatic differentiation in Rust and used handwritten digit classification as a test case.",
+              en: "I implemented tensor operations and automatic differentiation in Rust and included an example that classifies handwritten digits.",
             },
             links: [github("Rustorch")],
           },
@@ -273,11 +297,11 @@ export const worksTimeline: WorkYear[] = [
           {
             title: {
               ja: "AI の記憶と振り返りを試す Kagemusha を制作",
-              en: "Built Kagemusha to explore how AI remembers past experiences",
+              en: "Built Kagemusha to explore AI memory and reflection",
             },
             description: {
-              ja: "過去の経験から得た印象が、後の判断にどのように影響するかを試す実験です。",
-              en: "I tested how impressions formed from past experiences might influence later decisions.",
+              ja: "過去の経験から得た印象が、その後の判断にどう影響するかを調べました。",
+              en: "I explored how impressions from past experiences influence later decisions.",
             },
             links: [github("Kagemusha")],
           },
@@ -287,8 +311,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Competed in Topcoder Marathon Match 166",
             },
             description: {
-              ja: "六角形のタイルを回して経路を作る問題に取り組み、試した工夫を参加記にまとめました。",
-              en: "The challenge was to rotate hexagonal tiles to form paths. I wrote up the approaches I tried.",
+              ja: "六角形のタイルを回して、盤面の外周にある指定の出口同士をつなぐ問題に取り組みました。",
+              en: "I rotated hexagonal tiles to connect pairs of exits around the edge of the board.",
             },
             links: [contestReport("mm-166")],
           },
@@ -298,8 +322,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Competed in AHC069",
             },
             description: {
-              ja: "公園にピクニック客を配置する問題に取り組み、試した方法と結果を参加記にまとめました。",
-              en: "I wrote about how I assigned picnic groups to spaces in a park and how the different approaches performed.",
+              ja: "ピクニック客が公園に来るたびに、グループの人数に合う広さの芝生を割り当てる問題です。",
+              en: "The challenge was to assign each picnic group a patch of lawn as it arrived at the park.",
             },
             links: [contestReport("ahc-069")],
           },
@@ -314,8 +338,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Built AtCoder Experience Map",
             },
             description: {
-              ja: "提出履歴から、これまでに取り組んだ問題の分野や難易度の分布を可視化しました。",
-              en: "I used submission histories to visualize the topics and difficulty levels of problems each user had tried.",
+              ja: "ユーザーごとの提出履歴から、取り組んだ問題の分野や難易度の分布を可視化しました。",
+              en: "The app groups the problems in your submission history by topic and difficulty.",
             },
             links: [github("Atcoder-Experience-Map")],
           },
@@ -347,8 +371,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Competed in Repovive Starter Round 4",
             },
             description: {
-              ja: "3 問を解き、特に面白かった C 問題を含めて考察をまとめました。",
-              en: "I solved three problems and wrote up my reasoning. Problem C was my favorite.",
+              ja: "3 問を解きました。特に面白かったのは C 問題の「Corner Meeting」です。",
+              en: "I solved three problems. My favorite was problem C, “Corner Meeting.”",
             },
             links: [contestReport("rp-sr4")],
           },
@@ -399,8 +423,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Updated the Rust Clippy documentation",
             },
             description: {
-              ja: "サポートする Rust の最小バージョンによって、警告の出方が変わることを設定の説明に追記しました。",
-              en: "I explained how the minimum supported Rust version can affect which warnings Clippy emits.",
+              ja: "対応する Rust の最小バージョンによって警告の出方が変わることを、設定の説明に追記しました。",
+              en: "I documented how the minimum supported Rust version can affect which warnings Clippy emits.",
             },
             links: [
               { label: "rust-lang/rust-clippy #17035", href: "https://github.com/rust-lang/rust-clippy/pull/17035" },
@@ -467,7 +491,7 @@ export const worksTimeline: WorkYear[] = [
             },
             description: {
               ja: "作業の順番やタスク同士の依存関係をターミナル上で整理できるようにしました。",
-              en: "I made a terminal tool for managing task order and dependencies.",
+              en: "You can put tasks in order and track their dependencies from the terminal.",
             },
             links: [
               { label: "crates.io", href: "https://crates.io/crates/sakd" },
@@ -480,7 +504,7 @@ export const worksTimeline: WorkYear[] = [
               en: "Wrote keta, a Rust crate for competitive programming",
             },
             description: {
-              ja: "整数の桁の分解や桁和の計算を、基数を指定して扱えるようにしました。",
+              ja: "基数を指定して、整数を桁ごとに分けたり、各桁の和を求めたりできます。",
               en: "The crate splits integers into digits and computes digit sums in a base of your choice.",
             },
             links: [github("keta")],
@@ -501,8 +525,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Developed GurobiLab Desktop for optimization runs",
             },
             description: {
-              ja: "Gurobi の実行状況を確認し、計算ログを Gemini で分析できるデスクトップアプリです。",
-              en: "The app monitors Gurobi runs and lets me analyze solver logs with Gemini.",
+              ja: "Gurobi の実行状況を確認し、計算ログを Gemini で分析できます。",
+              en: "You can monitor Gurobi runs and analyze solver logs with Gemini.",
             },
             links: [github("GurobiLab-Desktop")],
           },
@@ -517,8 +541,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Built With to run commands interactively",
             },
             description: {
-              ja: "git などのコマンド名を毎回打ち直さずに、続けて操作できるようにしました。",
-              en: "With lets me run a series of commands without retyping the program name, such as git, each time.",
+              ja: "たとえば git を一度指定すれば、あとは status や commit だけで操作できます。",
+              en: "Choose git once, then type status or commit without repeating git each time.",
             },
             links: [github("with")],
           },
@@ -533,8 +557,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Built a terminal chat client for Gemini",
             },
             description: {
-              ja: "Rust から Gemini 2.5 Flash を呼び出し、ターミナルでやり取りできるようにしました。",
-              en: "I wrote a Rust client to chat with Gemini 2.5 Flash from the terminal.",
+              ja: "Rust で実装し、Gemini 2.5 Flash を使えるようにしました。",
+              en: "I wrote it in Rust using Gemini 2.5 Flash.",
             },
             links: [github("Gemini-Terminal-Chat")],
           },
@@ -568,8 +592,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Tried building a neural network in Rust",
             },
             description: {
-              ja: "仕組みを学ぶため、できるだけ一から実装することにしました。",
-              en: "I decided to implement as much as I could from scratch to understand how neural networks work.",
+              ja: "仕組みを学ぶため、画像分類のコードをできるだけ一から書きました。",
+              en: "To learn how it works, I wrote as much of the image classifier as I could from scratch.",
             },
             links: [github("Neural-Network-Rust")],
           },
@@ -579,19 +603,19 @@ export const worksTimeline: WorkYear[] = [
               en: "Developed a compiler for my own language, Dusk",
             },
             description: {
-              ja: "C でコンパイラを作り、変数の宣言や代入、四則演算を扱えるようにしました。",
-              en: "I wrote the compiler in C and added support for variable declarations, assignments, and basic arithmetic.",
+              ja: "変数の宣言や代入、四則演算を C で実装しました。",
+              en: "I implemented variable declarations, assignments, and basic arithmetic in C.",
             },
             links: [github("Dusk")],
           },
           {
             title: {
-              ja: "シンプルな ToDo アプリを制作",
-              en: "Built a simple to-do app",
+              ja: "ToDo アプリ MoreEasierToDo を制作",
+              en: "Built MoreEasierToDo, a to-do app",
             },
             description: {
-              ja: "日々のタスクを管理する Web アプリ MoreEasierToDo を作りました。",
-              en: "I made MoreEasierToDo, a web app for keeping track of everyday tasks.",
+              ja: "htmx と Hono を使ったシンプルな Web アプリです。",
+              en: "This simple web app uses htmx and Hono.",
             },
             links: [github("MoreEasierToDo")],
           },
@@ -618,12 +642,12 @@ export const worksTimeline: WorkYear[] = [
         items: [
           {
             title: {
-              ja: "データ構造とアルゴリズムの解説サイトを制作",
-              en: "Created a site about data structures and algorithms",
+              ja: "データ構造とアルゴリズムの解説サイト Structure4b を制作",
+              en: "Created Structure4b, a guide to data structures and algorithms",
             },
             description: {
-              ja: "C 言語で学ぶための解説を Structure4b にまとめました。",
-              en: "I put together Structure4b, a collection of explanations for people learning with C.",
+              ja: "配列の要素がメモリにどう並ぶかを、図と C 言語のコードで説明しています。",
+              en: "I used a diagram and C examples to show how array elements are laid out in memory.",
             },
             links: [github("Structure4b")],
           },
@@ -654,8 +678,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Built Smart-Translate for selected text",
             },
             description: {
-              ja: "文章を選んで Alt + T を押すと、DeepL で翻訳できるようにしました。",
-              en: "I added a shortcut to translate selected text with DeepL by pressing Alt + T.",
+              ja: "Alt + T を押すと、DeepL で日本語に翻訳できます。",
+              en: "Press Alt + T to translate the selection into Japanese with DeepL.",
             },
             links: [github("Smart-Translate")],
           },
@@ -695,8 +719,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Built AlgoViz to visualize algorithms",
             },
             description: {
-              ja: "ターミナル上でアルゴリズムの動きを見られるツールを Rust で作りました。",
-              en: "I wrote a Rust tool that shows how algorithms work in the terminal.",
+              ja: "ターミナルでソートの過程を一段階ずつ追える Rust 製のツールです。",
+              en: "This Rust tool lets you step through a sort in the terminal.",
             },
             links: [github("AlgoViz")],
           },
@@ -711,8 +735,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Launched MyLogs, my personal website",
             },
             description: {
-              ja: "競プロの参加記や技術記事、日々の出来事を書き残す場所を作りました。",
-              en: "I wanted a place to keep contest reports, technical articles, and notes about everyday life.",
+              ja: "競プロの参加記や技術記事、日々の出来事を書き残しています。",
+              en: "I write contest reports, technical articles, and notes about everyday life here.",
             },
             links: [github("MyLogs"), { label: { ja: "ブログ", en: "Blog" }, href: "/blog/" }],
           },
@@ -743,8 +767,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Built Painter-Tools for working with colors",
             },
             description: {
-              ja: "RGB の値を指定して色を作る RGBMixer などを Python で作りました。",
-              en: "I wrote a set of Python tools including RGBMixer, which lets you create colors by setting their RGB values.",
+              ja: "RGB の値を指定して色を調整できる RGBMixer などを Python で実装しました。",
+              en: "The collection includes RGBMixer, a Python tool for adjusting colors by their RGB values.",
             },
             links: [github("Painter-Tools")],
           },
@@ -759,8 +783,8 @@ export const worksTimeline: WorkYear[] = [
               en: "Started competitive programming",
             },
             description: {
-              ja: "4月から、AtCoder のアルゴリズムとヒューリスティックの両部門に参加しています。",
-              en: "In April, I started entering both algorithm and heuristic contests on AtCoder.",
+              ja: "AtCoder のアルゴリズムとヒューリスティックの両部門に参加しています。",
+              en: "I compete in both algorithm and heuristic contests on AtCoder.",
             },
             links: [
               { label: "AtCoder", href: "https://atcoder.jp/users/twil3" },
