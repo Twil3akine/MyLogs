@@ -28,6 +28,8 @@ if (start) {
 const facadeIframeSrc = `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
 const maxResThumbSrc = `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
 const fallbackThumbSrc = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+// 高解像度版がない場合、404でも120×90の代替画像でloadが発生することがある。
+const useFallbackThumb = `this.onload=null;this.onerror=null;this.src='${fallbackThumbSrc}';`;
 
 const containerStyleParts = [`--display-aspect-ratio: ${resolvedAspectRatio}`];
 if (width) {
@@ -62,7 +64,8 @@ const containerStyle = containerStyleParts.join("; ");
       loading="lazy"
       decoding="async"
       class="display-youtube-thumb"
-      onerror={`this.onerror=null;this.src='${fallbackThumbSrc}';`}
+      onload={`if (this.naturalWidth === 120 && this.naturalHeight === 90) { ${useFallbackThumb} }`}
+      onerror={useFallbackThumb}
     />
     <span class="display-youtube-scrim" aria-hidden="true" />
     <span class="display-youtube-play" aria-hidden="true">
