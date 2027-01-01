@@ -14,10 +14,12 @@ const profile = profileLanding[locale];
   <aside class="profile-card" aria-label={profile.ariaLabel}>
     <img
       class="profile-avatar"
-      src="/avatar.png"
+      src="/avatar-256.webp"
       alt={profile.avatarAlt}
       width="128"
       height="128"
+      decoding="async"
+      fetchpriority="high"
     />
 
     <div class="profile-heading">
