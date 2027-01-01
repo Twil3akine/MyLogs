@@ -3,6 +3,7 @@ import ClapButton from "@/components/ClapButton.svelte";
 import CodeBlockEnhancer from "@/components/CodeBlockEnhancer.astro";
 import Comments from "@/components/Comments.svelte";
 import DateText from "@/components/DateText.astro";
+import HeadingAnchorEnhancer from "@/components/HeadingAnchorEnhancer.astro";
 import PageView from "@/components/PageView.astro";
 import PostNavigation from "@/components/PostNavigation.astro";
 import Tag from "@/components/Tag.astro";
@@ -121,6 +122,7 @@ const updatedLabel = lang === "en" ? "Updated" : "更新";
   </article>
 
   <CodeBlockEnhancer />
+  <HeadingAnchorEnhancer />
 
   {
     hasTableOfContents && (

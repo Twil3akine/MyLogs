@@ -1,0 +1,140 @@
+<script>
+  function enhanceHeadingAnchors() {
+    const headings = document.querySelectorAll<HTMLElement>(
+      ".markdown-content :is(h2, h3)[id]:not([data-anchor-enhanced])",
+    );
+
+    for (const heading of headings) {
+      if (
+        heading.matches(".related-heading") ||
+        heading.closest("[data-pagefind-ignore], header")
+      ) {
+        continue;
+      }
+
+      heading.dataset.anchorEnhanced = "true";
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "heading-anchor-button";
+      button.setAttribute(
+        "aria-label",
+        document.documentElement.lang === "en"
+          ? "Copy link to section"
+          : "この見出しのリンクをコピー",
+      );
+      button.setAttribute("data-pagefind-ignore", "");
+      button.setAttribute("title", button.getAttribute("aria-label") ?? "");
+      button.innerHTML =
+        '<span class="heading-anchor-hash" aria-hidden="true">#</span><span class="heading-anchor-feedback" aria-hidden="true">✓</span>';
+
+      let resetTimer: number | undefined;
+      button.addEventListener("click", async () => {
+        const url = `${window.location.origin}${window.location.pathname}#${heading.id}`;
+        window.history.replaceState(null, "", `#${heading.id}`);
+
+        const copyWithFallback = () => {
+          const temporaryInput = document.createElement("textarea");
+          temporaryInput.value = url;
+          temporaryInput.setAttribute("readonly", "");
+          temporaryInput.style.position = "fixed";
+          temporaryInput.style.opacity = "0";
+          document.body.append(temporaryInput);
+          temporaryInput.select();
+          let copied = false;
+          try {
+            copied = document.execCommand("copy");
+          } finally {
+            temporaryInput.remove();
+          }
+          if (!copied) throw new Error("Clipboard copy failed");
+        };
+
+        try {
+          if (navigator.clipboard?.writeText) {
+            try {
+              await navigator.clipboard.writeText(url);
+            } catch {
+              copyWithFallback();
+            }
+          } else {
+            copyWithFallback();
+          }
+
+          button.dataset.copied = "true";
+          window.clearTimeout(resetTimer);
+          resetTimer = window.setTimeout(() => {
+            delete button.dataset.copied;
+          }, 1500);
+        } catch {
+          // Clipboard access can be unavailable in restricted browser contexts.
+        }
+      });
+
+      heading.prepend(button);
+    }
+  }
+
+  enhanceHeadingAnchors();
+
+  if (!document.documentElement.dataset.headingAnchorListener) {
+    document.documentElement.dataset.headingAnchorListener = "true";
+    document.addEventListener("astro:page-load", enhanceHeadingAnchors);
+  }
+</script>
+
+<style is:global>
+  .markdown-content :is(h2, h3) {
+    position: relative;
+  }
+
+  .heading-anchor-button {
+    position: absolute;
+    right: 100%;
+    top: 0;
+    padding: 0 0.35em 0 0;
+    border: 0;
+    background: transparent;
+    color: var(--theme-accent);
+    font: inherit;
+    font-family: var(--theme-font-mono);
+    line-height: inherit;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity var(--transition);
+  }
+
+  .heading-anchor-feedback {
+    display: none;
+  }
+
+  .heading-anchor-button:hover,
+  .heading-anchor-button:focus-visible,
+  .markdown-content :is(h2, h3):hover .heading-anchor-button,
+  .markdown-content :is(h2, h3):focus-within .heading-anchor-button,
+  .heading-anchor-button[data-copied="true"] {
+    opacity: 1;
+  }
+
+  .heading-anchor-button[data-copied="true"] .heading-anchor-hash {
+    display: none;
+  }
+
+  .heading-anchor-button[data-copied="true"] .heading-anchor-feedback {
+    display: inline;
+  }
+
+  @media (max-width: 640px) {
+    .heading-anchor-button {
+      display: grid;
+      place-items: center;
+      width: 1rem;
+      height: 1lh;
+      padding: 0;
+    }
+
+    .heading-anchor-button span {
+      font-size: 0.875rem;
+    }
+  }
+</style>
