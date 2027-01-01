@@ -12,6 +12,7 @@ import {
   type PostListItem,
 } from "@/lib/content";
 import { ogImagePath } from "@/lib/ogp";
+import { estimateReadingMinutes } from "@/lib/reading-time";
 import Layout from "@/layouts/Layout.astro";
 
 export async function getStaticPaths() {
@@ -36,6 +37,7 @@ interface Props {
 
 const { post, hasTranslation, relatedPosts } = Astro.props;
 const { Content, headings } = await render(post);
+const readingMinutes = estimateReadingMinutes(post.body, "en");
 ---
 
 <Layout
@@ -52,6 +54,8 @@ const { Content, headings } = await render(post);
   <MarkdownLayout
     title={post.data.title}
     date={post.data.date}
+    updatedDate={post.data.updatedDate}
+    readingMinutes={readingMinutes}
     tags={post.data.tags}
     headings={headings}
     tagBasePath="/en/blog/"

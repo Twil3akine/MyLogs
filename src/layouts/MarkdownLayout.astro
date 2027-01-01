@@ -12,11 +12,14 @@ import {
   type MarkdownHeading,
   type PostListItem,
 } from "@/lib/content";
+import { formatReadingTime } from "@/lib/reading-time";
 
 interface Props {
   title: string;
   lead?: string;
   date?: Date;
+  updatedDate?: Date;
+  readingMinutes?: number;
   tags?: string[];
   headings: MarkdownHeading[];
   variant?: "article" | "profile";
@@ -33,6 +36,8 @@ const {
   title,
   lead,
   date,
+  updatedDate,
+  readingMinutes,
   tags = [],
   headings,
   variant = "article",
@@ -46,6 +51,14 @@ const {
 } = Astro.props;
 const visibleHeadings = getVisibleHeadings(headings);
 const hasTableOfContents = visibleHeadings.length > 0;
+const showUpdatedDate =
+  Boolean(updatedDate) &&
+  (!date || updatedDate!.toDateString() !== date.toDateString());
+const readingTimeLabel =
+  typeof readingMinutes === "number" && readingMinutes > 0
+    ? formatReadingTime(readingMinutes, lang)
+    : null;
+const updatedLabel = lang === "en" ? "Updated" : "更新";
 ---
 
 <div
@@ -63,9 +76,18 @@ const hasTableOfContents = visibleHeadings.length > 0;
       <h1>{title}</h1>
       {lead && <p class="markdown-lead">{lead}</p>}
       {
-        (date || pageViewPath) && (
+        (date || showUpdatedDate || readingTimeLabel || pageViewPath) && (
           <div class="markdown-meta" data-pagefind-ignore>
             {date && <DateText date={date} size="large" class="markdown-date" />}
+            {showUpdatedDate && updatedDate && (
+              <span class="markdown-updated">
+                <span>{updatedLabel}</span>
+                <DateText date={updatedDate} class="markdown-updated-date" />
+              </span>
+            )}
+            {readingTimeLabel && (
+              <span class="markdown-reading-time">{readingTimeLabel}</span>
+            )}
             {pageViewPath && <PageView path={pageViewPath} lang={lang} />}
           </div>
         )
@@ -154,6 +176,22 @@ const hasTableOfContents = visibleHeadings.length > 0;
     align-items: baseline;
     gap: 0.65rem 1rem;
     margin-top: 1rem;
+  }
+
+  .markdown-updated,
+  .markdown-reading-time {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    color: color-mix(in srgb, var(--theme-text), transparent 42%);
+    font-family: var(--theme-font-mono);
+    font-size: var(--font-size-date-large);
+    font-weight: 700;
+  }
+
+  .markdown-updated-date {
+    display: inline;
+    font-size: inherit;
   }
 
   .markdown-tags {
