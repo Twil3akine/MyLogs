@@ -40,7 +40,7 @@
   .spoiler {
     margin: 1.5rem 0;
     border: 1px solid var(--theme-border);
-    border-radius: 8px;
+    border-radius: var(--radius);
     overflow: hidden;
     background-color: var(--theme-bg);
   }
@@ -57,7 +57,7 @@
     font-weight: 600;
     text-align: left;
     cursor: pointer;
-    transition: opacity 0.2s ease;
+    transition: opacity var(--transition);
   }
 
   .spoiler-header:hover {
@@ -69,7 +69,7 @@
     align-items: center;
     justify-content: center;
     margin-right: 0.5rem;
-    transition: transform 0.3s ease;
+    transition: transform var(--transition);
   }
 
   .icon.is-open {

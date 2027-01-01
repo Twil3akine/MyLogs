@@ -197,12 +197,12 @@ const { title, description, image } = await metaPromise;
     justify-content: space-between;
     margin: 1.5rem 0;
     border: 1px solid var(--theme-border);
-    border-radius: 8px;
+    border-radius: var(--radius);
     overflow: hidden;
     text-decoration: none;
     background-color: var(--theme-bg);
     color: var(--theme-text);
-    transition: border-color 0.2s ease;
+    transition: border-color var(--transition);
   }
 
   .link-card:hover {
@@ -218,7 +218,7 @@ const { title, description, image } = await metaPromise;
   }
 
   .title {
-    font-size: 1.05rem;
+    font-size: var(--font-size-body-large);
     font-weight: 600;
     line-height: 1.4;
     margin-bottom: 0.5rem;

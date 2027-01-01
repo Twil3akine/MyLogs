@@ -3,6 +3,7 @@ import ClapButton from "@/components/ClapButton.svelte";
 import CodeBlockEnhancer from "@/components/CodeBlockEnhancer.astro";
 import Comments from "@/components/Comments.svelte";
 import DateText from "@/components/DateText.astro";
+import HeadingAnchorEnhancer from "@/components/HeadingAnchorEnhancer.astro";
 import PageView from "@/components/PageView.astro";
 import PostNavigation from "@/components/PostNavigation.astro";
 import Tag from "@/components/Tag.astro";
@@ -12,11 +13,14 @@ import {
   type MarkdownHeading,
   type PostListItem,
 } from "@/lib/content";
+import { formatReadingTime } from "@/lib/reading-time";
 
 interface Props {
   title: string;
   lead?: string;
   date?: Date;
+  updatedDate?: Date;
+  readingMinutes?: number;
   tags?: string[];
   headings: MarkdownHeading[];
   variant?: "article" | "profile";
@@ -33,6 +37,8 @@ const {
   title,
   lead,
   date,
+  updatedDate,
+  readingMinutes,
   tags = [],
   headings,
   variant = "article",
@@ -45,7 +51,16 @@ const {
   backLabel,
 } = Astro.props;
 const visibleHeadings = getVisibleHeadings(headings);
+Astro.locals.markdownToc = { headings: visibleHeadings, lang };
 const hasTableOfContents = visibleHeadings.length > 0;
+const showUpdatedDate =
+  Boolean(updatedDate) &&
+  (!date || updatedDate!.toDateString() !== date.toDateString());
+const readingTimeLabel =
+  typeof readingMinutes === "number" && readingMinutes > 0
+    ? formatReadingTime(readingMinutes, lang)
+    : null;
+const updatedLabel = lang === "en" ? "Updated" : "更新";
 ---
 
 <div
@@ -63,9 +78,18 @@ const hasTableOfContents = visibleHeadings.length > 0;
       <h1>{title}</h1>
       {lead && <p class="markdown-lead">{lead}</p>}
       {
-        (date || pageViewPath) && (
+        (date || showUpdatedDate || readingTimeLabel || pageViewPath) && (
           <div class="markdown-meta" data-pagefind-ignore>
             {date && <DateText date={date} size="large" class="markdown-date" />}
+            {showUpdatedDate && updatedDate && (
+              <span class="markdown-updated">
+                <span>{updatedLabel}</span>
+                <DateText date={updatedDate} class="markdown-updated-date" />
+              </span>
+            )}
+            {readingTimeLabel && (
+              <span class="markdown-reading-time">{readingTimeLabel}</span>
+            )}
             {pageViewPath && <PageView path={pageViewPath} lang={lang} />}
           </div>
         )
@@ -99,11 +123,12 @@ const hasTableOfContents = visibleHeadings.length > 0;
   </article>
 
   <CodeBlockEnhancer />
+  <HeadingAnchorEnhancer />
 
   {
     hasTableOfContents && (
       <aside class="markdown-toc">
-        <TOC headings={visibleHeadings} client:load />
+        <TOC headings={visibleHeadings} client:idle />
       </aside>
     )
   }
@@ -118,7 +143,7 @@ const hasTableOfContents = visibleHeadings.length > 0;
     align-items: start;
     width: min(100%, 1040px);
     margin: 0 auto;
-    padding: clamp(2.5rem, 7vw, 5rem) 0;
+    padding: var(--page-padding-block) 0;
   }
 
   :global(main.main-content) {
@@ -156,6 +181,22 @@ const hasTableOfContents = visibleHeadings.length > 0;
     margin-top: 1rem;
   }
 
+  .markdown-updated,
+  .markdown-reading-time {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    color: color-mix(in srgb, var(--theme-text), transparent 42%);
+    font-family: var(--theme-font-mono);
+    font-size: var(--font-size-date-large);
+    font-weight: 700;
+  }
+
+  .markdown-updated-date {
+    display: inline;
+    font-size: inherit;
+  }
+
   .markdown-tags {
     display: flex;
     flex-wrap: wrap;
@@ -175,15 +216,15 @@ const hasTableOfContents = visibleHeadings.length > 0;
     align-items: center;
     padding: 0.7rem 1rem;
     border: 1px solid var(--theme-border);
-    border-radius: 8px;
+    border-radius: var(--radius);
     color: var(--theme-text);
     font-weight: 600;
     line-height: 1.4;
     text-decoration: none;
     transition:
-      border-color 0.2s ease,
-      color 0.2s ease,
-      background-color 0.2s ease;
+      border-color var(--transition),
+      color var(--transition),
+      background-color var(--transition);
   }
 
   .markdown-back-link:hover {

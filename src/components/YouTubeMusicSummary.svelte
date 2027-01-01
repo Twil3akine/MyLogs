@@ -300,7 +300,7 @@
     <div class="brand">
       <span class="brand-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="12" fill="#ff0033" />
+          <circle cx="12" cy="12" r="12" fill="var(--ytm-red)" />
           <circle cx="12" cy="12" r="7.2" fill="none" stroke="#fff" stroke-width="1.15" />
           <path d="M10.5 8.8v6.4l5.2-3.2-5.2-3.2Z" fill="#fff" />
         </svg>
@@ -425,23 +425,23 @@
 
   .status-pill { padding: 0.25rem 0.65rem; border: 1px solid var(--theme-border); font-size: 0.75rem; }
   .status-dot { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; }
-  .status-live { color: #15803d; background: rgba(34, 197, 94, 0.08); }
-  .status-partial { color: #b45309; background: rgba(245, 158, 11, 0.1); }
+  .status-live { color: color-mix(in srgb, var(--theme-success) 55%, var(--theme-text)); background: var(--theme-success-bg); }
+  .status-partial { color: color-mix(in srgb, var(--theme-warning) 55%, var(--theme-text)); background: var(--theme-warning-bg); }
   .status-unavailable { color: var(--theme-text); opacity: 0.7; }
 
   .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
   .panel { min-width: 0; padding: 1rem; border: 1px solid var(--theme-border); border-radius: 14px; background: var(--theme-bg); }
   .now-panel { grid-column: 1 / -1; }
   .panel-heading { justify-content: space-between; gap: 0.75rem; margin-bottom: 0.9rem; }
-  .panel-heading h3 { margin: 0; font-size: 0.98rem; }
+  .panel-heading h3 { margin: 0; font-size: var(--font-size-body); }
   .period-label, .time-label { color: var(--theme-text); opacity: 0.62; font-size: 0.75rem; white-space: nowrap; }
-  .play-state { padding: 0.2rem 0.55rem; color: var(--ytm-red); background: rgba(255, 0, 51, 0.08); font-size: 0.72rem; }
+  .play-state { padding: 0.2rem 0.55rem; color: var(--ytm-red); background: color-mix(in srgb, var(--ytm-red) 8%, transparent); font-size: 0.72rem; }
 
   .now-track { gap: 1rem; }
   .cover { flex: 0 0 2.85rem; width: 2.85rem; height: 2.85rem; margin: 0; object-fit: cover; border-radius: 7px; background: var(--theme-border); }
   .cover-large { flex-basis: 5rem; width: 5rem; height: 5rem; border-radius: 9px; }
   .track-copy, .list-track-copy { min-width: 0; flex: 1; }
-  .track-title { display: block; overflow: hidden; color: var(--theme-text); font-weight: 600; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+  .track-title { display: block; overflow: hidden; color: var(--theme-text); font-weight: 600; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; transition: color var(--transition); }
   .track-title:hover { color: var(--ytm-red); }
   .artists, .album { overflow: hidden; margin: 0.15rem 0 0; color: var(--theme-text); opacity: 0.68; font-size: 0.78rem; text-overflow: ellipsis; white-space: nowrap; }
   .album { opacity: 0.5; }

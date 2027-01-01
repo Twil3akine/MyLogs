@@ -41,7 +41,7 @@
 
   /* マウント後にのみアニメーションを有効化する */
   .toggle-btn.mounted {
-    transition: background-color 0.2s ease;
+    transition: background-color var(--transition);
   }
 
   .toggle-btn:focus-visible {
@@ -69,7 +69,7 @@
   }
 
   .toggle-btn.mounted .toggle-thumb {
-    transition: transform 0.2s ease;
+    transition: transform var(--transition);
   }
 
   .toggle-btn.checked .toggle-thumb {

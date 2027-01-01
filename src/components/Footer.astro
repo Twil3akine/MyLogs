@@ -80,23 +80,21 @@ const rssHref = lang === "en" ? "/en/rss.xml" : "/rss.xml";
     content: "·";
   }
   .footer-links span {
-    color: var(--theme-text-muted);
     opacity: 0.65;
   }
   .footer-links a {
-    color: var(--theme-text-muted);
     text-decoration: none;
   }
-  .footer-links a:hover {
-    color: var(--theme-accent);
-  }
-  /* スロットで渡されたリンクのスタイルとホバー設定 */
+  .footer-links a,
   .footer-actions :global(a) {
-    color: var(--theme-text-muted);
-    transition: color 0.2s ease;
+    color: inherit;
+    transition: color var(--transition);
+  }
+  .footer-actions :global(a) {
     display: flex;
     align-items: center;
   }
+  .footer-links a:hover,
   .footer-actions :global(a:hover) {
     color: var(--theme-accent);
   }

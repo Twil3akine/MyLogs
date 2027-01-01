@@ -125,7 +125,7 @@
   .clap-icon {
     font-size: 1.1rem;
     line-height: 1;
-    transition: transform 0.2s ease;
+    transition: transform var(--transition);
   }
 
   .clap-button.clapped .clap-icon {
