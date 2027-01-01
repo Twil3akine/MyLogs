@@ -103,7 +103,7 @@ const hasTableOfContents = visibleHeadings.length > 0;
   {
     hasTableOfContents && (
       <aside class="markdown-toc">
-        <TOC headings={visibleHeadings} client:load />
+        <TOC headings={visibleHeadings} client:idle />
       </aside>
     )
   }

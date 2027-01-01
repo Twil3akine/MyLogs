@@ -10,7 +10,7 @@ import rehypeKatex from "rehype-katex";
 export default defineConfig({
   site: "https://twil3akine.org",
   trailingSlash: "always",
-  prefetch: false,
+  prefetch: { defaultStrategy: "hover" },
   i18n: {
     locales: ["ja", "en"],
     defaultLocale: "ja",
