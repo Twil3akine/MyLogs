@@ -60,7 +60,7 @@
 <style>
   .toc {
     color: color-mix(in srgb, var(--theme-text), transparent 34%);
-    font-size: 0.86rem;
+    font-size: var(--font-size-small);
   }
 
   .toc p {
@@ -91,7 +91,7 @@
   .toc a {
     color: inherit;
     text-decoration: none;
-    transition: color 0.2s ease;
+    transition: color var(--transition);
   }
 
   .toc a:hover,

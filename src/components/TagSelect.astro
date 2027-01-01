@@ -53,17 +53,17 @@ const labels = locale === "ja"
     min-height: 2rem;
     padding: 0 0.5rem 0 0.75rem;
     border: 1px solid var(--theme-border);
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: transparent;
     color: color-mix(in srgb, var(--theme-text), transparent 18%);
     cursor: pointer;
     font: inherit;
-    font-size: 0.86rem;
+    font-size: var(--font-size-small);
     font-weight: 600;
     transition:
-      border-color 0.2s ease,
-      background-color 0.2s ease,
-      color 0.2s ease;
+      border-color var(--transition),
+      background-color var(--transition),
+      color var(--transition);
   }
 
   button:hover {
@@ -95,9 +95,9 @@ const labels = locale === "ja"
     border-radius: 4px;
     background-color: color-mix(in srgb, var(--theme-text), transparent 91%);
     font-family: var(--theme-font-mono);
-    font-size: 0.86rem;
+    font-size: var(--font-size-small);
     line-height: 1;
-    transition: background-color 0.2s ease;
+    transition: background-color var(--transition);
   }
 
   button[aria-pressed="true"] .option-count {

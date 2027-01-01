@@ -157,7 +157,7 @@ const localize = (text: string | Record<Locale, string>) =>
     column-gap: clamp(2rem, 4vw, 3rem);
     width: min(100%, 1040px);
     margin: 0 auto;
-    padding: clamp(2.5rem, 7vw, 5rem) 0;
+    padding: var(--page-padding-block) 0;
   }
 
   .works-header {
@@ -308,14 +308,16 @@ const localize = (text: string | Record<Locale, string>) =>
     line-height: 1.6;
   }
 
-  .timeline a {
-    text-decoration: none;
+  .timeline a,
+  summary {
+    text-decoration: underline transparent;
+    text-underline-offset: 4px;
+    transition: text-decoration-color var(--transition);
   }
 
   .timeline a:hover,
   summary:hover {
-    text-decoration: underline;
-    text-underline-offset: 4px;
+    text-decoration-color: currentColor;
   }
 
   .work-links a::after {
@@ -423,6 +425,9 @@ const localize = (text: string | Record<Locale, string>) =>
     opacity: 0.68;
     font: 500 1rem/1.5 var(--theme-font-mono);
     text-decoration: none;
+    transition:
+      color var(--transition),
+      opacity var(--transition);
   }
 
   aside a span {
@@ -480,7 +485,7 @@ const localize = (text: string | Record<Locale, string>) =>
     }
 
     .marker {
-      font-size: 1.05rem;
+      font-size: var(--font-size-body-large);
     }
 
     .marker small {

@@ -515,9 +515,9 @@
   .comment-item {
     padding: 0.75rem 0.9rem;
     border: 1px solid var(--theme-border);
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: var(--theme-bg);
-    transition: background-color 0.35s ease, border-color 0.35s ease;
+    transition: background-color var(--transition), border-color var(--transition);
   }
 
   .comment-item.highlighted {
@@ -559,7 +559,7 @@
     font-size: 0.76rem;
     font-weight: 600;
     cursor: pointer;
-    transition: border-color 0.15s ease, color 0.15s ease;
+    transition: border-color var(--transition), color var(--transition);
   }
 
   .comment-reveal-btn:hover {
@@ -602,7 +602,10 @@
     opacity: 0.6;
     font-size: 0.78rem;
     cursor: pointer;
-    transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    transition:
+      opacity var(--transition),
+      color var(--transition),
+      background-color var(--transition);
   }
 
   .comment-reply-btn:hover {
@@ -623,11 +626,12 @@
     color: var(--theme-accent);
     font-family: var(--theme-font-mono);
     font-weight: 600;
-    text-decoration: none;
+    text-decoration: underline transparent;
+    transition: text-decoration-color var(--transition);
   }
 
   .comment-anchor:hover {
-    text-decoration: underline;
+    text-decoration-color: currentColor;
   }
 
   .comment-form {
@@ -636,7 +640,7 @@
     gap: 0.75rem;
     padding: 1.15rem;
     border: 1px solid var(--theme-border);
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: color-mix(in srgb, var(--theme-bg), var(--theme-text) 2%);
   }
 
@@ -664,7 +668,7 @@
     font-family: inherit;
     font-size: 0.92rem;
     line-height: 1.6;
-    transition: border-color 0.15s ease;
+    transition: border-color var(--transition);
   }
 
   .comment-input:focus,
@@ -705,7 +709,10 @@
     font-size: 0.88rem;
     font-weight: 600;
     cursor: pointer;
-    transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+    transition:
+      border-color var(--transition),
+      background-color var(--transition),
+      opacity var(--transition);
   }
 
   .comment-load-more:hover:not(:disabled) {

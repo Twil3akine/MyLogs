@@ -185,8 +185,8 @@ const profile = profileLanding[locale];
     color: var(--theme-text);
     text-decoration: none;
     transition:
-      color 0.2s ease,
-      transform 0.2s ease;
+      color var(--transition),
+      transform var(--transition);
   }
 
   .content-link:last-child {
@@ -241,8 +241,8 @@ const profile = profileLanding[locale];
     flex: 0 0 auto;
     opacity: 0.55;
     transition:
-      opacity 0.2s ease,
-      transform 0.2s ease;
+      opacity var(--transition),
+      transform var(--transition);
   }
 
   .content-link:hover {
@@ -279,7 +279,7 @@ const profile = profileLanding[locale];
 
   .profile-bio {
     margin: 0.7rem 0 0.9rem;
-    font-size: 0.98rem;
+    font-size: var(--font-size-body);
     line-height: 1.6;
   }
 
@@ -303,7 +303,7 @@ const profile = profileLanding[locale];
     align-items: center;
     gap: 0.45rem;
     color: color-mix(in srgb, var(--theme-text), transparent 35%);
-    font-size: 0.86rem;
+    font-size: var(--font-size-small);
     font-weight: 600;
   }
 
@@ -344,14 +344,14 @@ const profile = profileLanding[locale];
     color: var(--theme-text);
     text-decoration: none;
     border: 1px solid var(--theme-border);
-    border-radius: 8px;
+    border-radius: var(--radius);
     padding: 0 0.75rem;
     font-size: 0.92rem;
     font-weight: 700;
     transition:
-      border-color 0.2s ease,
-      color 0.2s ease,
-      background-color 0.2s ease;
+      border-color var(--transition),
+      color var(--transition),
+      background-color var(--transition);
   }
 
   .social-links a:hover {
@@ -384,7 +384,7 @@ const profile = profileLanding[locale];
     }
 
     .content-link strong {
-      font-size: 1.05rem;
+      font-size: var(--font-size-body-large);
     }
 
     .content-link small {

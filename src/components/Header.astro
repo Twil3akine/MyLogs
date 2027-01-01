@@ -182,7 +182,7 @@ const { siteTitle = "", navLinks = [] } = Astro.props;
   .site-logo {
     width: 2.25rem;
     height: 2.25rem;
-    border-radius: 8px;
+    border-radius: var(--radius);
     margin: 0;
     flex-shrink: 0;
   }
@@ -203,10 +203,10 @@ const { siteTitle = "", navLinks = [] } = Astro.props;
   }
   .nav-link {
     text-decoration: none;
-    color: var(--theme-text-muted);
+    color: inherit;
     font-size: 0.9rem;
     font-weight: 500;
-    transition: color 0.2s ease;
+    transition: color var(--transition);
   }
   .nav-link:hover {
     color: var(--theme-accent); /* アクセントカラーに変更 */
@@ -218,8 +218,8 @@ const { siteTitle = "", navLinks = [] } = Astro.props;
   }
   /* スロットで渡されたリンク（アイコン等）のスタイルとホバー設定 */
   .header-actions :global(a) {
-    color: var(--theme-text-muted);
-    transition: color 0.2s ease;
+    color: inherit;
+    transition: color var(--transition);
     display: flex;
     align-items: center;
   }
@@ -251,7 +251,7 @@ const { siteTitle = "", navLinks = [] } = Astro.props;
       width: 2.25rem;
       height: 2.25rem;
       border: 1px solid var(--theme-border);
-      border-radius: 8px;
+      border-radius: var(--radius);
       background: var(--theme-bg);
       cursor: pointer;
     }
@@ -264,8 +264,8 @@ const { siteTitle = "", navLinks = [] } = Astro.props;
       border-radius: 999px;
       background: var(--theme-text);
       transition:
-        transform 0.2s ease,
-        opacity 0.2s ease;
+        transform var(--transition),
+        opacity var(--transition);
     }
 
     .header-content {

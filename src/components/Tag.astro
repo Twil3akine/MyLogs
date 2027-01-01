@@ -24,17 +24,17 @@ const Element = href ? "a" : as === "button" ? "button" : "span";
     min-height: 2rem;
     padding: 0 0.75rem;
     border: 1px solid var(--theme-border);
-    border-radius: 8px;
+    border-radius: var(--radius);
     background-color: transparent;
     color: color-mix(in srgb, var(--theme-text), transparent 18%);
-    font-size: 0.86rem;
+    font-size: var(--font-size-small);
     font-weight: 600;
     line-height: 1;
     text-decoration: none;
     transition:
-      border-color 0.2s ease,
-      background-color 0.2s ease,
-      color 0.2s ease;
+      border-color var(--transition),
+      background-color var(--transition),
+      color var(--transition);
   }
 
   button.tag {

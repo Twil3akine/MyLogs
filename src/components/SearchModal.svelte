@@ -293,7 +293,7 @@
     background: transparent;
     color: var(--theme-text);
     cursor: pointer;
-    transition: color 0.15s ease, background-color 0.15s ease;
+    transition: color var(--transition), background-color var(--transition);
   }
 
   .search-trigger:hover {
@@ -359,6 +359,10 @@
     font-family: var(--theme-font-mono);
     font-size: 0.72rem;
     cursor: pointer;
+    transition:
+      opacity var(--transition),
+      border-color var(--transition),
+      color var(--transition);
   }
 
   .search-close-btn:hover {
@@ -395,10 +399,10 @@
     gap: 0.25rem;
     padding: 0.75rem 0.85rem;
     border: 1px solid transparent;
-    border-radius: 8px;
+    border-radius: var(--radius);
     color: var(--theme-text);
     text-decoration: none;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
+    transition: background-color var(--transition), border-color var(--transition);
   }
 
   .search-result-item.active,

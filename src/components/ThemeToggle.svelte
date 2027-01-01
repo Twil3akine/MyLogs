@@ -34,7 +34,6 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    color: var(--theme-text-muted);
   }
   .icon {
     display: flex;
