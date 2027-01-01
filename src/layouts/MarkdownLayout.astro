@@ -51,6 +51,7 @@ const {
   backLabel,
 } = Astro.props;
 const visibleHeadings = getVisibleHeadings(headings);
+Astro.locals.markdownToc = { headings: visibleHeadings, lang };
 const hasTableOfContents = visibleHeadings.length > 0;
 const showUpdatedDate =
   Boolean(updatedDate) &&

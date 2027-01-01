@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
 
   export let headings: { depth: number; slug: string; text: string }[] = [];
+  export let inlineLang: "ja" | "en" | undefined = undefined;
 
   let activeId = headings.length > 0 ? headings[0].slug : "";
   let isClickScroll = false;
@@ -40,8 +41,10 @@
   }
 </script>
 
-<nav class="toc" aria-label="Table of Contents">
-  <p>Table of Contents</p>
+<nav class="toc" class:inline={!!inlineLang} aria-label={inlineLang === "ja" ? "目次" : "Table of Contents"}>
+  {#if !inlineLang}
+    <p>Table of Contents</p>
+  {/if}
   <ul>
     {#each headings as heading (heading.slug)}
       <li class="depth-{heading.depth}">
@@ -50,7 +53,8 @@
           class:active={activeId === heading.slug}
           on:click={() => handleClick(heading.slug)}
         >
-          {heading.text}
+          {#if inlineLang}<span aria-hidden="true">・</span>{/if}
+          {inlineLang ? heading.text.replace(/^・\s*/, "") : heading.text}
         </a>
       </li>
     {/each}
@@ -101,5 +105,18 @@
 
   .toc a.active {
     font-weight: 700;
+  }
+
+  .toc.inline {
+    color: var(--theme-text);
+  }
+
+  .toc.inline a {
+    display: flex;
+    gap: 0.15em;
+  }
+
+  .toc.inline a:is(:hover, .active) {
+    color: color-mix(in srgb, var(--theme-accent) 70%, var(--theme-text));
   }
 </style>
